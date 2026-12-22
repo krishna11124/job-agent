@@ -1,0 +1,18 @@
+FROM node:18-slim
+
+# Install sqlite3 dependencies
+RUN apt-get update && apt-get install -y python3 build-essential && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install
+
+COPY . .
+
+# Create data directory
+RUN mkdir -p /app/data
+
+EXPOSE 8080
+
+CMD ["node", "server.js"]

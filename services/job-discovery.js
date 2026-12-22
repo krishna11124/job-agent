@@ -1,0 +1,638 @@
+const { RSSFeedService } = require('./rss-feeds');
+const { database } = require('../db/init');
+const config = require('../config/env');
+const axios = require('axios');
+
+class JobDiscoveryService {
+  constructor() {
+    this.rssService = new RSSFeedService();
+    // Free ATS (Applicant Tracking System) feeds - no API keys needed!
+    // Companies using Lever, Greenhouse, Ashby, etc. expose public JSON feeds
+    this.atsConfigs = {
+      lever: (company) => `https://api.lever.co/v0/postings/${company}?mode=json`,
+      greenhouse: (company) => `https://boards-api.greenhouse.io/v1/boards/${company}/jobs`,
+      ashby: (company) => `https://jobs.ashbyhq.com/api/non-user-graphql?op=JobBoard&company=${company}`,
+      workable: (company) => `https://apply.workable.com/api/v3/accounts/${company}/jobs`,
+      breeze: (company) => `https://${company}.breezy.hr/positions.json`,
+    };
+  }
+
+  /**
+   * Discover jobs from all configured sources
+   */
+  async discoverJobs(options = {}) {
+    const {
+      location = config.jobSearch.defaultLocation,
+      maxJobs = config.jobSearch.maxJobsPerSearch,
+      sources = ['rss', 'ats'] // 'rss', 'ats', 'linkedin', 'indeed', 'naukri', 'serpapi'
+    } = options;
+
+    console.log(`🔍 Starting job discovery for location: ${location}`);
+    const allJobs = [];
+    let totalFound = 0;
+    let totalNew = 0;
+
+    // 1. RSS Feeds (always available, no API keys needed)
+    if (sources.includes('rss')) {
+      const rssJobs = await this._discoverFromRSS(location);
+      allJobs.push(...rssJobs);
+      totalFound += rssJobs.length;
+    }
+
+    // 2. ATS Feeds (FREE - Company career pages using Lever, Greenhouse, etc.)
+    if (sources.includes('ats')) {
+      const atsJobs = await this._discoverFromATS(location);
+      allJobs.push(...atsJobs);
+      totalFound += atsJobs.length;
+    }
+
+    // 3. LinkedIn API (requires OAuth - Paid/Enterprise)
+    if (sources.includes('linkedin') && config.jobApis.linkedin.clientId) {
+      const linkedinJobs = await this._discoverFromLinkedIn(location);
+      allJobs.push(...linkedinJobs);
+      totalFound += linkedinJobs.length;
+    }
+
+    // 4. Indeed API (requires publisher ID - Paid)
+    if (sources.includes('indeed') && config.jobApis.indeed.publisherId) {
+      const indeedJobs = await this._discoverFromIndeed(location);
+      allJobs.push(...indeedJobs);
+      totalFound += indeedJobs.length;
+    }
+
+    // 5. Naukri API (requires API key - Paid)
+    if (sources.includes('naukri') && config.jobApis.naukri.apiKey) {
+      const naukriJobs = await this._discoverFromNaukri(location);
+      allJobs.push(...naukriJobs);
+      totalFound += naukriJobs.length;
+    }
+
+    // 6. SerpApi (Google Jobs) - 100 free searches/month
+    if (sources.includes('serpapi') && config.jobApis.serpapi?.apiKey) {
+      const serpJobs = await this._discoverFromSerpApi(location);
+      allJobs.push(...serpJobs);
+      totalFound += serpJobs.length;
+    }
+
+    // 7. Custom job boards / company career pages
+    if (sources.includes('custom')) {
+      const customJobs = await this._discoverFromCustomSources(location);
+      allJobs.push(...customJobs);
+      totalFound += customJobs.length;
+    }
+
+    // Deduplicate jobs
+    const uniqueJobs = this._deduplicateJobs(allJobs);
+    console.log(`📊 Total jobs found: ${totalFound}, After deduplication: ${uniqueJobs.length}`);
+
+    // Store new jobs in database
+    const storedJobs = await this._storeJobs(uniqueJobs, location);
+    totalNew = storedJobs.filter(j => j.isNew).length;
+
+    // Log search history
+    await this._logSearchHistory('job_discovery', 'mixed', totalFound, totalNew);
+
+    return {
+      jobs: storedJobs.map(j => j.job),
+      stats: {
+        totalFound,
+        totalNew,
+        sourcesUsed: sources
+      }
+    };
+  }
+
+  /**
+   * Discover jobs from RSS feeds
+   */
+  async _discoverFromRSS(location) {
+    // Get user-configured RSS feeds from database or config
+    const customFeeds = await this._getCustomFeeds();
+
+    const jobs = await this.rssService.parseAllFeeds(customFeeds);
+
+    // Filter by location if specified
+    if (location && location !== 'All') {
+      return jobs.filter(job =>
+        job.location.toLowerCase().includes(location.toLowerCase()) ||
+        job.location.toLowerCase() === 'remote'
+      );
+    }
+
+    return jobs;
+  }
+
+  /**
+   * Discover jobs from ATS feeds (FREE!)
+   * Companies using Lever, Greenhouse, Ashby, Workable, Breeze expose public job feeds
+   * Add company names to the atsCompanies config or database
+   */
+  async _discoverFromATS(location) {
+    // Get ATS company configs from database
+    const atsCompanies = await this._getATSCompanies();
+
+    if (atsCompanies.length === 0) {
+      console.log('ℹ️ No ATS companies configured. Add companies via dashboard to enable free job discovery from Lever/Greenhouse/Ashby.');
+      return [];
+    }
+
+    const allJobs = [];
+
+    for (const company of atsCompanies) {
+      if (!company.enabled) continue;
+
+      try {
+        console.log(`🔍 Fetching jobs from ${company.ats_type} for ${company.name}...`);
+        const jobs = await this._fetchATSJobs(company);
+
+        // Filter by location
+        const filteredJobs = location && location !== 'All'
+          ? jobs.filter(job =>
+              job.location.toLowerCase().includes(location.toLowerCase()) ||
+              job.location.toLowerCase() === 'remote'
+            )
+          : jobs;
+
+        allJobs.push(...filteredJobs);
+        console.log(`✅ Found ${filteredJobs.length} jobs from ${company.name} (${company.ats_type})`);
+
+        // Be respectful - small delay
+        await new Promise(resolve => setTimeout(resolve, 500));
+      } catch (err) {
+        console.error(`❌ Error fetching from ${company.name} (${company.ats_type}):`, err.message);
+      }
+    }
+
+    return allJobs;
+  }
+
+  /**
+   * Fetch jobs from a specific ATS
+   */
+  async _fetchATSJobs(companyConfig) {
+    const { ats_type, company_slug, name } = companyConfig;
+    const urlBuilder = this.atsConfigs[ats_type];
+
+    if (!urlBuilder) {
+      throw new Error(`Unknown ATS type: ${ats_type}`);
+    }
+
+    const url = urlBuilder(company_slug);
+    const response = await axios.get(url, {
+      timeout: 15000,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; JobApplicationAgent/1.0)'
+      }
+    });
+
+    const jobs = this._normalizeATSJobs(response.data, ats_type, name);
+    return jobs;
+  }
+
+  /**
+   * Normalize ATS job data to our standard format
+   */
+  _normalizeATSJobs(data, atsType, companyName) {
+    let jobs = [];
+
+    switch (atsType) {
+      case 'lever':
+        // Lever returns array of postings directly
+        jobs = data.map(posting => ({
+          id: `lever_${posting.id}`,
+          title: posting.text || posting.title,
+          company: companyName,
+          location: posting.categories?.location || posting.location || 'Remote',
+          description: posting.descriptionPlain || posting.description || '',
+          skills_required: this._extractSkills(posting.descriptionPlain || posting.description || ''),
+          salary_min: null,
+          salary_max: null,
+          salary_currency: 'INR',
+          job_url: posting.hostedUrl || posting.applyUrl || `https://jobs.lever.co/${companyName}/${posting.id}`,
+          source: 'lever',
+          posted_date: posting.createdAt ? new Date(posting.createdAt).toISOString() : new Date().toISOString(),
+          discovered_date: new Date().toISOString(),
+          match_score: 0,
+          status: 'discovered'
+        }));
+        break;
+
+      case 'greenhouse':
+        // Greenhouse returns { jobs: [...] }
+        jobs = (data.jobs || []).map(job => ({
+          id: `greenhouse_${job.id}`,
+          title: job.title,
+          company: companyName,
+          location: job.location?.name || 'Remote',
+          description: job.content || job.description || '',
+          skills_required: this._extractSkills(job.content || job.description || ''),
+          salary_min: null,
+          salary_max: null,
+          salary_currency: 'INR',
+          job_url: job.absolute_url || `https://boards.greenhouse.io/${companyName}/jobs/${job.id}`,
+          source: 'greenhouse',
+          posted_date: job.updated_at || job.created_at || new Date().toISOString(),
+          discovered_date: new Date().toISOString(),
+          match_score: 0,
+          status: 'discovered'
+        }));
+        break;
+
+      case 'ashby':
+        // Ashby GraphQL response
+        const ashbyJobs = data.data?.jobBoard?.jobs || [];
+        jobs = ashbyJobs.map(job => ({
+          id: `ashby_${job.id}`,
+          title: job.title,
+          company: companyName,
+          location: job.locationName || 'Remote',
+          description: job.descriptionHtml || job.description || '',
+          skills_required: this._extractSkills(job.descriptionHtml || job.description || ''),
+          salary_min: job.compensationTier?.min || null,
+          salary_max: job.compensationTier?.max || null,
+          salary_currency: 'USD',
+          job_url: job.jobUrl || `https://jobs.ashbyhq.com/${companyName}/${job.id}`,
+          source: 'ashby',
+          posted_date: job.publishedAt || new Date().toISOString(),
+          discovered_date: new Date().toISOString(),
+          match_score: 0,
+          status: 'discovered'
+        }));
+        break;
+
+      case 'workable':
+        // Workable returns { jobs: [...] }
+        jobs = (data.jobs || []).map(job => ({
+          id: `workable_${job.id}`,
+          title: job.title,
+          company: companyName,
+          location: job.location || 'Remote',
+          description: job.description || '',
+          skills_required: this._extractSkills(job.description || ''),
+          salary_min: null,
+          salary_max: null,
+          salary_currency: 'INR',
+          job_url: job.url || `https://apply.workable.com/${companyName}/j/${job.shortcode}`,
+          source: 'workable',
+          posted_date: job.published_at || new Date().toISOString(),
+          discovered_date: new Date().toISOString(),
+          match_score: 0,
+          status: 'discovered'
+        }));
+        break;
+
+      case 'breeze':
+        // Breeze returns array of positions
+        jobs = data.map(pos => ({
+          id: `breeze_${pos.id}`,
+          title: pos.name,
+          company: companyName,
+          location: pos.location?.name || 'Remote',
+          description: pos.description || '',
+          skills_required: this._extractSkills(pos.description || ''),
+          salary_min: null,
+          salary_max: null,
+          salary_currency: 'INR',
+          job_url: pos.url || `https://${companyName}.breezy.hr/${pos.id}`,
+          source: 'breeze',
+          posted_date: pos.created_at || new Date().toISOString(),
+          discovered_date: new Date().toISOString(),
+          match_score: 0,
+          status: 'discovered'
+        }));
+        break;
+    }
+
+    return jobs;
+  }
+
+  /**
+   * Get ATS company configurations from database
+   */
+  async _getATSCompanies() {
+    try {
+      // Create table if not exists
+      await database.run(`
+        CREATE TABLE IF NOT EXISTS ats_companies (
+          id TEXT PRIMARY KEY,
+          name TEXT,
+          ats_type TEXT,
+          company_slug TEXT,
+          enabled INTEGER DEFAULT 1,
+          created_date TEXT DEFAULT (datetime('now'))
+        )
+      `);
+
+      const companies = await database.all('SELECT * FROM ats_companies WHERE enabled = 1');
+      return companies;
+    } catch (err) {
+      console.error('Error fetching ATS companies:', err.message);
+      return [];
+    }
+  }
+
+  /**
+   * Add an ATS company configuration
+   */
+  async addATSCompany(companyData) {
+    const { name, ats_type, company_slug } = companyData;
+    const id = `ats_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+    await database.run(`
+      CREATE TABLE IF NOT EXISTS ats_companies (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        ats_type TEXT,
+        company_slug TEXT,
+        enabled INTEGER DEFAULT 1,
+        created_date TEXT DEFAULT (datetime('now'))
+      )
+    `);
+
+    await database.run(
+      `INSERT INTO ats_companies (id, name, ats_type, company_slug, enabled)
+       VALUES (?, ?, ?, ?, 1)`,
+      [id, name, ats_type, company_slug]
+    );
+
+    return { id, name, ats_type, company_slug };
+  }
+
+  /**
+   * Get all ATS companies
+   */
+  async getATSCompanies() {
+    try {
+      return await database.all('SELECT * FROM ats_companies ORDER BY created_date DESC');
+    } catch (err) {
+      return [];
+    }
+  }
+
+  /**
+   * Toggle ATS company enabled status
+   */
+  async toggleATSCompany(companyId, enabled) {
+    await database.run(
+      'UPDATE ats_companies SET enabled = ? WHERE id = ?',
+      [enabled ? 1 : 0, companyId]
+    );
+  }
+
+  /**
+   * Delete an ATS company
+   */
+  async deleteATSCompany(companyId) {
+    await database.run('DELETE FROM ats_companies WHERE id = ?', [companyId]);
+  }
+
+  /**
+   * Discover jobs from LinkedIn API
+   */
+  async _discoverFromLinkedIn(location) {
+    // Placeholder for LinkedIn API integration
+    // Requires LinkedIn Marketing Developer Platform access
+    console.log('⚠️ LinkedIn API not configured - skipping');
+    return [];
+  }
+
+  /**
+   * Discover jobs from Indeed API
+   */
+  async _discoverFromIndeed(location) {
+    // Placeholder for Indeed Publisher API
+    console.log('⚠️ Indeed API not configured - skipping');
+    return [];
+  }
+
+  /**
+   * Discover jobs from Naukri API
+   */
+  async _discoverFromNaukri(location) {
+    // Placeholder for Naukri API
+    console.log('⚠️ Naukri API not configured - skipping');
+    return [];
+  }
+
+  /**
+   * Discover jobs from SerpApi (Google Jobs) - 100 free searches/month
+   */
+  async _discoverFromSerpApi(location) {
+    const apiKey = config.jobApis.serpapi?.apiKey;
+    if (!apiKey) {
+      console.log('⚠️ SerpApi key not configured - skipping (Get free key at serpapi.com)');
+      return [];
+    }
+
+    try {
+      const query = `react native developer jobs in ${location}`;
+      const url = `https://serpapi.com/search.json?engine=google_jobs&q=${encodeURIComponent(query)}&api_key=${apiKey}`;
+
+      const response = await axios.get(url, { timeout: 15000 });
+      const jobsData = response.data.jobs_results || [];
+
+      return jobsData.map(job => ({
+        id: `serpapi_${job.job_id || Math.random().toString(36).substr(2, 9)}`,
+        title: job.title,
+        company: job.company_name,
+        location: job.location,
+        description: job.description || '',
+        skills_required: this._extractSkills(job.description || ''),
+        salary_min: job.salary?.min_salary || null,
+        salary_max: job.salary?.max_salary || null,
+        salary_currency: 'INR',
+        job_url: job.job_link || job.apply_link || '',
+        source: 'serpapi',
+        posted_date: job.detected_extensions?.posted_at || new Date().toISOString(),
+        discovered_date: new Date().toISOString(),
+        match_score: 0,
+        status: 'discovered'
+      }));
+    } catch (err) {
+      console.error('SerpApi error:', err.message);
+      return [];
+    }
+  }
+
+  /**
+   * Discover jobs from custom sources (company career pages, etc.)
+   */
+  async _discoverFromCustomSources(location) {
+    // This could scrape company career pages
+    // For now, return empty array
+    console.log('ℹ️ Custom sources not configured');
+    return [];
+  }
+
+  /**
+   * Get custom RSS feeds from database
+   */
+  async _getCustomFeeds() {
+    try {
+      const feeds = await database.all(
+        'SELECT * FROM rss_feeds WHERE enabled = 1'
+      );
+      return feeds.map(f => ({
+        name: f.name,
+        url: f.url,
+        source: f.source,
+        location: f.location,
+        enabled: true
+      }));
+    } catch (err) {
+      // Table might not exist yet
+      return [];
+    }
+  }
+
+  /**
+   * Deduplicate jobs based on title, company, and location
+   */
+  _deduplicateJobs(jobs) {
+    const seen = new Map();
+    const unique = [];
+
+    for (const job of jobs) {
+      // Create a fingerprint for deduplication
+      const fingerprint = `${job.title.toLowerCase().trim()}|${job.company.toLowerCase().trim()}|${job.location.toLowerCase().trim()}`;
+
+      if (!seen.has(fingerprint)) {
+        seen.set(fingerprint, job);
+        unique.push(job);
+      } else {
+        // Keep the one with more complete data
+        const existing = seen.get(fingerprint);
+        if ((job.description?.length || 0) > (existing.description?.length || 0)) {
+          seen.set(fingerprint, job);
+          // Replace in unique array
+          const idx = unique.findIndex(j => j === existing);
+          if (idx !== -1) unique[idx] = job;
+        }
+      }
+    }
+
+    return unique;
+  }
+
+  /**
+   * Store jobs in database
+   */
+  async _storeJobs(jobs, searchLocation) {
+    const results = [];
+
+    for (const job of jobs) {
+      try {
+        // Check if job already exists
+        const existing = await database.get('SELECT id FROM jobs WHERE id = ?', [job.id]);
+
+        if (existing) {
+          results.push({ job: { ...job, id: existing.id }, isNew: false });
+          continue;
+        }
+
+        // Insert new job
+        await database.run(
+          `INSERT INTO jobs (id, title, company, location, description, skills_required,
+                            salary_min, salary_max, salary_currency, job_url, source,
+                            posted_date, discovered_date, match_score, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), 0, 'discovered')`,
+          [
+            job.id,
+            job.title,
+            job.company,
+            job.location,
+            job.description,
+            JSON.stringify(job.skills_required || []),
+            job.salary_min,
+            job.salary_max,
+            job.salary_currency || 'INR',
+            job.job_url,
+            job.source,
+            job.posted_date
+          ]
+        );
+
+        results.push({ job, isNew: true });
+      } catch (err) {
+        console.error(`❌ Error storing job ${job.id}:`, err.message);
+        results.push({ job, isNew: false, error: err.message });
+      }
+    }
+
+    return results;
+  }
+
+  /**
+   * Log search history
+   */
+  async _logSearchHistory(query, source, jobsFound, jobsNew, error = null) {
+    try {
+      await database.run(
+        `INSERT INTO search_history (search_query, source, jobs_found, jobs_new, executed_date, status, error_message)
+         VALUES (?, ?, ?, ?, datetime('now'), ?, ?)`,
+        [query, source, jobsFound, jobsNew, error ? 'failed' : 'completed', error]
+      );
+    } catch (err) {
+      console.error('Error logging search history:', err.message);
+    }
+  }
+
+  /**
+   * Add a custom RSS feed
+   */
+  async addCustomFeed(feedData) {
+    const { name, url, source, location } = feedData;
+    const id = `feed_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+    // Create rss_feeds table if not exists
+    await database.run(`
+      CREATE TABLE IF NOT EXISTS rss_feeds (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        url TEXT,
+        source TEXT,
+        location TEXT,
+        enabled INTEGER DEFAULT 1,
+        created_date TEXT DEFAULT (datetime('now'))
+      )
+    `);
+
+    await database.run(
+      `INSERT INTO rss_feeds (id, name, url, source, location, enabled)
+       VALUES (?, ?, ?, ?, ?, 1)`,
+      [id, name, url, source || 'custom', location || 'Unknown']
+    );
+
+    return { id, name, url, source: source || 'custom', location: location || 'Unknown' };
+  }
+
+  /**
+   * Get all custom feeds
+   */
+  async getCustomFeeds() {
+    try {
+      return await database.all('SELECT * FROM rss_feeds ORDER BY created_date DESC');
+    } catch (err) {
+      return [];
+    }
+  }
+
+  /**
+   * Toggle feed enabled status
+   */
+  async toggleFeed(feedId, enabled) {
+    await database.run(
+      'UPDATE rss_feeds SET enabled = ? WHERE id = ?',
+      [enabled ? 1 : 0, feedId]
+    );
+  }
+
+  /**
+   * Delete a custom feed
+   */
+  async deleteFeed(feedId) {
+    await database.run('DELETE FROM rss_feeds WHERE id = ?', [feedId]);
+  }
+}
+
+module.exports = { JobDiscoveryService };

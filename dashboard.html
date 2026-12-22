@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JobPilot AI | Dashboard</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #f5f7fb;
+      color: #172033;
+    }
+
+    header {
+      background: #172554;
+      color: white;
+      padding: 22px 5%;
+    }
+
+    header h1 {
+      margin: 0 0 7px;
+    }
+
+    header p {
+      margin: 0;
+      color: #cbd5e1;
+    }
+
+    main {
+      max-width: 1150px;
+      margin: 30px auto;
+      padding: 0 20px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 17px;
+      background: #2563eb;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+
+    .secondary {
+      background: #475569;
+    }
+
+    .danger {
+      background: #dc2626;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 25px;
+    }
+
+    .stat,
+    .job-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px #0f172a0d;
+    }
+
+    .stat span {
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    .stat h2 {
+      margin: 10px 0 0;
+    }
+
+    #status {
+      margin-bottom: 18px;
+      color: #475569;
+    }
+
+    .job-card {
+      margin-bottom: 15px;
+    }
+
+    .job-card h3 {
+      margin: 0 0 10px;
+    }
+
+    .muted {
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    .documents {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 16px;
+    }
+
+    .documents button {
+      font-size: 12px;
+      padding: 9px 12px;
+      background: #e8efff;
+      color: #1d4ed8;
+    }
+
+    .documents button.secondary {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    .documents button.danger {
+      background: #fef2f2;
+      color: #dc2626;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 170px;
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: inherit;
+      resize: vertical;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 45px 15px;
+      background: white;
+      border-radius: 12px;
+      color: #64748b;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 4px;
+    }
+
+    .tab {
+      padding: 12px 20px;
+      background: transparent;
+      color: #64748b;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px 8px 0 0;
+      margin-bottom: -2px;
+    }
+
+    .tab.active {
+      background: #172554;
+      color: white;
+      border-bottom: 2px solid #172554;
+    }
+
+    .tab:hover:not(.active) {
+      background: #f1f5f9;
+      color: #172554;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Forms */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+
+    .skills-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .skill-tag {
+      background: #e8efff;
+      color: #1d4ed8;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .skill-tag button {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .skill-tag button:hover {
+      color: #dc2626;
+    }
+
+    .skills-input {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .skills-input input {
+      flex: 1;
+    }
+
+    /* RSS Feeds */
+    .feed-card {
+      background: white;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px #0f172a0d;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .feed-info h4 {
+      margin: 0 0 4px;
+    }
+
+    .feed-info p {
+      margin: 0;
+      color: #64748b;
+      font-size: 13px;
+    }
+
+    .feed-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .badge.enabled {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge.disabled {
+      background: #fef2f2;
+      color: #dc2626;
+    }
+
+    .badge.rss { background: #e0e7ff; color: #3730a3; }
+    .badge.linkedin { background: #dcfce7; color: #166534; }
+    .badge.indeed { background: #fef3c7; color: #92400e; }
+    .badge.naukri { background: #fce7f3; color: #9d174d; }
+    .badge.custom { background: #f1f5f9; color: #475569; }
+
+    /* Match score */
+    .match-score {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .match-score.high { background: #dcfce7; color: #166534; }
+    .match-score.medium { background: #fef3c7; color: #92400e; }
+    .match-score.low { background: #fef2f2; color: #dc2626; }
+
+    /* Application status */
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .status-draft { background: #f1f5f9; color: #475569; }
+    .status-pending_approval { background: #fef3c7; color: #92400e; }
+    .status-approved { background: #dcfce7; color: #166534; }
+    .status-sent { background: #dbeafe; color: #1d4ed8; }
+    .status-replied { background: #e0e7ff; color: #3730a3; }
+    .status-interview { background: #fce7f3; color: #9d174d; }
+    .status-rejected { background: #fee2e2; color: #dc2626; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: #0009;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-panel {
+      background: white;
+      padding: 24px;
+      width: min(800px, 100%);
+      max-height: 85vh;
+      overflow: auto;
+      border-radius: 12px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      margin: 0;
+    }
+
+    .modal-close {
+      background: transparent;
+      color: #64748b;
+      padding: 8px;
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .modal-close:hover {
+      color: #172554;
+    }
+
+    /* Profile preview */
+    .profile-preview {
+      background: #f8fafc;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+    }
+
+    .profile-preview h3 {
+      margin: 0 0 16px;
+    }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+
+    .profile-field {
+      background: white;
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .profile-field label {
+      font-size: 12px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .profile-field span {
+      font-weight: 600;
+    }
+
+    @media (max-width: 650px) {
+      .stats {
+        grid-template-columns: 1fr;
+      }
+
+      .tabs {
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+
+      .feed-card {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>JobPilot AI</h1>
+    <p>Your personal job discovery and application assistant</p>
+  </header>
+
+  <main>
+    <div class="topbar">
+      <div>
+        <h2>Dashboard</h2>
+        <p class="muted" id="userGreeting">Loading...</p>
+      </div>
+
+      <button id="searchBtn" onclick="runSearch()">
+        Run Job Search
+      </button>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <span>Saved Applications</span>
+        <h2 id="totalJobs">0</h2>
+      </div>
+
+      <div class="stat">
+        <span>Pending Approval</span>
+        <h2 id="pendingCount">0</h2>
+      </div>
+
+      <div class="stat">
+        <span>Gmail Status</span>
+        <h2 id="gmailStatusText" style="font-size: 16px; margin-top: 14px;">Checking...</h2>
+      </div>
+    </div>
+
+    <p id="status">Loading dashboard...</p>
+
+    <!-- Tabs -->
+    <div class="tabs" role="tablist">
+      <button class="tab active" role="tab" data-tab="applications" onclick="showTab('applications')">Applications</button>
+      <button class="tab" role="tab" data-tab="profile" onclick="showTab('profile')">Profile</button>
+      <button class="tab" role="tab" data-tab="rss" onclick="showTab('rss')">RSS Feeds</button>
+      <button class="tab" role="tab" data-tab="ats" onclick="showTab('ats')">ATS Companies</button>
+      <button class="tab" role="tab" data-tab="history" onclick="showTab('history')">Search History</button>
+    </div>
+
+    <!-- Applications Tab -->
+    <div class="tab-panel active" id="tab-applications" role="tabpanel">
+      <h2>Generated Applications</h2>
+      <div id="jobsContainer"></div>
+    </div>
+
+    <!-- Profile Tab -->
+    <div class="tab-panel" id="tab-profile" role="tabpanel">
+      <!-- Gmail Integration Section -->
+      <div class="profile-preview" style="margin-bottom: 24px; background: #eff6ff; border: 1px solid #bfdbfe;">
+        <h3 style="color: #1e40af; display: flex; justify-content: space-between; align-items: center;">
+          <span>Gmail Integration</span>
+          <span id="gmailBadge" class="badge disabled">Not Connected</span>
+        </h3>
+        <p id="gmailDesc" class="muted" style="margin-bottom: 16px;">Connect your Gmail account to automatically create drafts and send job applications directly from the dashboard.</p>
+        <div id="gmailActionContainer">
+          <button onclick="connectGmail()">Connect Gmail Account</button>
+        </div>
+      </div>
+
+      <div class="profile-preview" id="profilePreview">
+        <h3>Current Profile</h3>
+        <div class="profile-grid" id="profileGrid"></div>
+      </div>
+
+      <h3>Edit Profile</h3>
+      <form id="profileForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" name="name" id="profileName" required>
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" name="email" id="profileEmail" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Phone</label>
+            <input type="tel" name="phone" id="profilePhone" required>
+          </div>
+          <div class="form-group">
+            <label>Location</label>
+            <input type="text" name="location" id="profileLocation" placeholder="e.g., Noida, UP">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Experience (Years)</label>
+            <input type="number" name="experienceYears" id="profileExperienceYears" min="0" max="50">
+          </div>
+          <div class="form-group">
+            <label>Expected Salary (LPA)</label>
+            <input type="number" name="expectedSalaryLpa" id="profileExpectedSalary" min="0" step="0.5">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Notice Period (Days)</label>
+            <input type="number" name="noticePeriodDays" id="profileNoticePeriod" min="0" max="365">
+          </div>
+          <div class="form-group">
+            <label>Preferred Job Type</label>
+            <select name="preferredJobType" id="profileJobType">
+              <option value="full_time">Full Time</option>
+              <option value="contract">Contract</option>
+              <option value="freelance">Freelance</option>
+              <option value="remote">Remote</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Skills (comma-separated)</label>
+          <input type="text" name="skills" id="profileSkillsInput" placeholder="React Native, TypeScript, Android, Kotlin, Redux...">
+          <div class="skills-tags" id="skillsTags"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Education</label>
+          <textarea name="education" id="profileEducation" rows="3" placeholder="B.Tech Computer Science, XYZ University..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Work Experience (JSON array)</label>
+          <textarea name="workExperience" id="profileWorkExperience" rows="5" placeholder='[{"company": "Company Name", "role": "Senior Developer", "duration": "2022-Present", "description": "..."}]'></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Projects (JSON array)</label>
+          <textarea name="projects" id="profileProjects" rows="5" placeholder='[{"name": "Project Name", "description": "...", "tech": ["React Native", "TypeScript"]}]'></textarea>
+        </div>
+
+        <button type="submit" class="secondary">Save Profile</button>
+      </form>
+    </div>
+
+    <!-- RSS Feeds Tab -->
+    <div class="tab-panel" id="tab-rss" role="tabpanel">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <h2>RSS Feed Management</h2>
+        <button onclick="showAddFeedModal()">Add RSS Feed</button>
+      </div>
+      <p class="muted" style="margin-bottom: 20px;">Manage RSS feeds for automated job discovery. Add feeds from job boards like Naukri, LinkedIn, Indeed, TimesJobs, or custom company career pages.</p>
+      <div id="feedsContainer"></div>
+    </div>
+
+    <!-- ATS Companies Tab -->
+    <div class="tab-panel" id="tab-ats" role="tabpanel">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <h2>ATS Companies (Free Job Discovery)</h2>
+        <button onclick="showAddATSModal()">Add ATS Company</button>
+      </div>
+      <p class="muted" style="margin-bottom: 20px;">Add companies using Lever, Greenhouse, Ashby, Workable, or Breeze ATS for FREE job discovery from their career pages. No API keys needed!</p>
+      <div id="atsContainer"></div>
+    </div>
+
+    <!-- Search History Tab -->
+    <div class="tab-panel" id="tab-history" role="tabpanel">
+      <h2>Search History</h2>
+      <div id="historyContainer"></div>
+    </div>
+  </main>
+
+  <!-- Add Feed Modal -->
+  <div id="addFeedModal" class="modal-overlay" style="display: none;">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 class="modal-title">Add RSS Feed</h3>
+        <button class="modal-close" onclick="hideAddFeedModal()">&times;</button>
+      </div>
+      <form id="addFeedForm" onsubmit="submitAddFeed(event)">
+        <div class="form-group">
+          <label>Feed Name</label>
+          <input type="text" name="name" placeholder="e.g., Naukri React Native Jobs" required>
+        </div>
+        <div class="form-group">
+          <label>Feed URL</label>
+          <input type="url" name="url" placeholder="https://example.com/rss-feed.xml" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Source</label>
+            <select name="source">
+              <option value="naukri">Naukri</option>
+              <option value="linkedin">LinkedIn</option>
+              <option value="indeed">Indeed</option>
+              <option value="timesjobs">TimesJobs</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Location</label>
+            <input type="text" name="location" placeholder="e.g., Noida, Remote, Bangalore">
+          </div>
+        </div>
+        <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px;">
+          <button type="button" class="secondary" onclick="hideAddFeedModal()">Cancel</button>
+          <button type="submit">Add Feed</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add ATS Company Modal -->
+  <div id="addATSModal" class="modal-overlay" style="display: none;">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 class="modal-title">Add ATS Company</h3>
+        <button class="modal-close" onclick="hideAddATSModal()">&times;</button>
+      </div>
+      <form id="addATSForm" onsubmit="submitAddATS(event)">
+        <div class="form-group">
+          <label>Company Name</label>
+          <input type="text" name="name" placeholder="e.g., Stripe, Notion, Linear" required>
+        </div>
+        <div class="form-group">
+          <label>ATS Type</label>
+          <select name="ats_type" required onchange="updateATSPlaceholder(this.value)">
+            <option value="">Select ATS...</option>
+            <option value="lever">Lever (lever.co)</option>
+            <option value="greenhouse">Greenhouse (greenhouse.io)</option>
+            <option value="ashby">Ashby (ashbyhq.com)</option>
+            <option value="workable">Workable (apply.workable.com)</option>
+            <option value="breeze">Breeze (breezy.hr)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Company Slug</label>
+          <input type="text" name="company_slug" id="atsSlug" placeholder="e.g., 'stripe' for lever.co/stripe" required>
+          <p class="muted" id="atsHelpText" style="font-size: 12px; margin-top: 4px;">Enter the company identifier used in their career page URL</p>
+        </div>
+        <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px;">
+          <button type="button" class="secondary" onclick="hideAddATSModal()">Cancel</button>
+          <button type="submit">Add Company</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Document Modal -->
+  <div id="documentModal" class="modal-overlay" style="display: none;">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modalTitle">Document</h3>
+        <button class="modal-close" onclick="hideDocumentModal()">&times;</button>
+      </div>
+      <textarea id="modalTextarea" readOnly></textarea>
+      <div style="margin-top: 16px; display: flex; gap: 12px; justify-content: flex-end;">
+        <button onclick="copyModalContent()">Copy</button>
+        <button class="secondary" onclick="hideDocumentModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const container = document.getElementById("jobsContainer");
+    const statusElement = document.getElementById("status");
+    const feedsContainer = document.getElementById("feedsContainer");
+    const historyContainer = document.getElementById("historyContainer");
+    const atsContainer = document.getElementById("atsContainer");
+
+    let currentProfile = {};
+
+    // Initialize
+    async function init() {
+      await loadProfile();
+      await loadJobs();
+      await loadFeeds();
+      await loadATSCompanies();
+      await loadHistory();
+      await checkGmailStatus();
+    }
+
+    // Gmail Integration
+    async function checkGmailStatus() {
+      try {
+        const response = await fetch("/api/gmail/status");
+        const status = await response.json();
+
+        const badge = document.getElementById("gmailBadge");
+        const text = document.getElementById("gmailStatusText");
+        const container = document.getElementById("gmailActionContainer");
+
+        if (status.authenticated) {
+          badge.textContent = "Connected";
+          badge.className = "badge enabled";
+          text.textContent = status.email;
+          container.innerHTML = `<span class="muted">Connected as ${status.email}</span>`;
+        } else if (status.configured) {
+          badge.textContent = "Not Connected";
+          badge.className = "badge disabled";
+          text.textContent = "Click to connect";
+        } else {
+          badge.textContent = "Not Configured";
+          badge.className = "badge disabled";
+          text.textContent = "Check .env configuration";
+          container.innerHTML = `<span class="muted">Missing Gmail OAuth2 credentials</span>`;
+        }
+      } catch (err) {
+        console.error('Gmail check failed', err);
+      }
+    }
+
+    async function connectGmail() {
+      try {
+        const response = await fetch("/api/gmail/auth-url");
+        const { authUrl } = await response.json();
+        window.open(authUrl, '_blank', 'width=600,height=600');
+
+        // Poll for status update
+        const interval = setInterval(async () => {
+          const resp = await fetch("/api/gmail/status");
+          const status = await resp.json();
+          if (status.authenticated) {
+            clearInterval(interval);
+            await checkGmailStatus();
+            alert("Gmail connected successfully!");
+          }
+        }, 3000);
+      } catch (err) {
+        alert("Failed to get authorization URL: " + err.message);
+      }
+    }
+
+    async function createGmailDraft(applicationId) {
+      if (!confirm("Create draft in your Gmail?")) return;
+
+      try {
+        statusElement.textContent = "Creating Gmail draft...";
+        const response = await fetch("/api/gmail/create-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ applicationId })
+        });
+
+        if (response.ok) {
+          statusElement.textContent = "Draft created in Gmail!";
+          await loadJobs();
+        } else {
+          throw new Error("Failed to create draft");
+        }
+      } catch (err) {
+        statusElement.textContent = "Error: " + err.message;
+      }
+    }
+
+    async function sendGmailDraft(applicationId) {
+      if (!confirm("Send this application email from your Gmail?")) return;
+
+      try {
+        statusElement.textContent = "Sending email...";
+        const response = await fetch("/api/gmail/send-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ applicationId })
+        });
+
+        if (response.ok) {
+          statusElement.textContent = "Email sent successfully!";
+          await loadJobs();
+        } else {
+          throw new Error("Failed to send email");
+        }
+      } catch (err) {
+        statusElement.textContent = "Error: " + err.message;
+      }
+    }
+
+    // Profile
+    async function loadProfile() {
+      try {
+        const response = await fetch("/api/profile");
+        if (response.ok) {
+          currentProfile = await response.json();
+          updateProfileUI();
+        }
+      } catch (error) {
+        console.error('Failed to load profile:', error);
+      }
+    }
+
+    function updateProfileUI() {
+      document.getElementById("userGreeting").textContent = `Welcome, ${currentProfile.name || 'User'}`;
+      document.getElementById("profileExperience").textContent = `${currentProfile.experienceYears || currentProfile.experience_years || 0}+ Years`;
+
+      // Populate form
+      document.getElementById("profileName").value = currentProfile.name || '';
+      document.getElementById("profileEmail").value = currentProfile.email || '';
+      document.getElementById("profilePhone").value = currentProfile.phone || '';
+      document.getElementById("profileLocation").value = currentProfile.location || '';
+      document.getElementById("profileExperienceYears").value = currentProfile.experienceYears || currentProfile.experience_years || '';
+      document.getElementById("profileExpectedSalary").value = currentProfile.expectedSalaryLpa || currentProfile.expected_salary_lpa || '';
+      document.getElementById("profileNoticePeriod").value = currentProfile.noticePeriodDays || currentProfile.notice_period_days || '';
+      document.getElementById("profileJobType").value = currentProfile.preferredJobType || currentProfile.preferred_job_type || 'full_time';
+      document.getElementById("profileEducation").value = currentProfile.education || '';
+
+      // Skills
+      const skills = currentProfile.skills || [];
+      document.getElementById("profileSkillsInput").value = skills.join(', ');
+      renderSkillsTags(skills);
+
+      // Work experience
+      const workExp = currentProfile.work_experience || currentProfile.workExperience || [];
+      document.getElementById("profileWorkExperience").value = JSON.stringify(workExp, null, 2);
+
+      // Projects
+      const projects = currentProfile.projects || [];
+      document.getElementById("profileProjects").value = JSON.stringify(projects, null, 2);
+
+      // Preview
+      renderProfilePreview();
+    }
+
+    function renderSkillsTags(skills) {
+      const container = document.getElementById("skillsTags");
+      container.innerHTML = skills.map(skill => `
+        <span class="skill-tag">
+          ${skill}
+          <button type="button" onclick="removeSkill('${skill.replace(/'/g, "\\'")}')">&times;</button>
+        </span>
+      `).join('');
+    }
+
+    function removeSkill(skill) {
+      const input = document.getElementById("profileSkillsInput");
+      const skills = input.value.split(',').map(s => s.trim()).filter(s => s && s !== skill);
+      input.value = skills.join(', ');
+      renderSkillsTags(skills);
+    }
+
+    function renderProfilePreview() {
+      const grid = document.getElementById("profileGrid");
+      const fields = [
+        { label: 'Name', value: currentProfile.name },
+        { label: 'Email', value: currentProfile.email },
+        { label: 'Phone', value: currentProfile.phone },
+        { label: 'Location', value: currentProfile.location },
+        { label: 'Experience', value: `${currentProfile.experienceYears || currentProfile.experience_years || 0} years` },
+        { label: 'Expected Salary', value: `${currentProfile.expectedSalaryLpa || currentProfile.expected_salary_lpa || 0} LPA` },
+        { label: 'Notice Period', value: `${currentProfile.noticePeriodDays || currentProfile.notice_period_days || 0} days` },
+        { label: 'Job Type', value: currentProfile.preferredJobType || currentProfile.preferred_job_type || 'full_time' },
+        { label: 'Skills', value: (currentProfile.skills || []).join(', ') || 'None' },
+      ];
+      grid.innerHTML = fields.map(f => `
+        <div class="profile-field">
+          <label>${f.label}</label>
+          <span>${f.value}</span>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const updates = {};
+
+      // Parse skills
+      const skillsStr = formData.get('skills');
+      const skills = skillsStr.split(',').map(s => s.trim()).filter(s => s);
+
+      // Parse JSON fields
+      let workExp = [], projects = [];
+      try {
+        workExp = JSON.parse(formData.get('workExperience') || '[]');
+      } catch { workExp = []; }
+      try {
+        projects = JSON.parse(formData.get('projects') || '[]');
+      } catch { projects = []; }
+
+      updates.name = formData.get('name');
+      updates.email = formData.get('email');
+      updates.phone = formData.get('phone');
+      updates.location = formData.get('location');
+      updates.experienceYears = parseInt(formData.get('experienceYears')) || 0;
+      updates.expectedSalaryLpa = parseFloat(formData.get('expectedSalaryLpa')) || 0;
+      updates.noticePeriodDays = parseInt(formData.get('noticePeriodDays')) || 0;
+      updates.preferredJobType = formData.get('preferredJobType');
+      updates.skills = skills;
+      updates.education = formData.get('education');
+      updates.workExperience = workExp;
+      updates.projects = projects;
+
+      try {
+        const response = await fetch("/api/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updates)
+        });
+
+        if (response.ok) {
+          statusElement.textContent = "Profile saved successfully!";
+          await loadProfile();
+        } else {
+          throw new Error("Failed to save profile");
+        }
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    });
+
+    // Jobs
+    async function loadJobs() {
+      try {
+        const response = await fetch("/api/jobs");
+
+        if (!response.ok) {
+          throw new Error("Unable to load applications");
+        }
+
+        const jobs = await response.json();
+
+        document.getElementById("totalJobs").textContent = jobs.length;
+
+        const pendingCount = jobs.filter(j => j.application_status === 'draft' || j.application_status === 'pending_approval').length;
+        document.getElementById("pendingCount").textContent = pendingCount;
+
+        container.innerHTML = "";
+
+        if (!jobs.length) {
+          container.innerHTML = `
+            <div class="empty">
+              <h3>No applications yet</h3>
+              <p>Run a job search to start processing opportunities.</p>
+            </div>
+          `;
+          statusElement.textContent = "No saved applications found.";
+          return;
+        }
+
+        jobs.forEach((job) => {
+          const card = document.createElement("div");
+          card.className = "job-card";
+
+          const matchScore = job.match_score || 0;
+          const matchClass = matchScore >= 70 ? 'high' : matchScore >= 40 ? 'medium' : 'low';
+
+          const appStatus = job.application_status || 'draft';
+
+          const heading = document.createElement("h3");
+          heading.textContent = job.title || "Untitled job";
+
+          const meta = document.createElement("div");
+          meta.style.cssText = "display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; align-items: center;";
+          meta.innerHTML = `
+            <span class="muted">${job.company || "Company not specified"}</span>
+            <span class="muted">📍 ${job.location || "Location not specified"}</span>
+            <span class="muted">💰 ${job.salary_min && job.salary_max ? `₹${(job.salary_min/100000).toFixed(0)}-${(job.salary_max/100000).toFixed(0)} LPA` : 'Salary not specified'}</span>
+            <span class="match-score ${matchClass}">Match: ${matchScore}%</span>
+            <span class="status-badge status-${appStatus}">${appStatus.replace('_', ' ')}</span>
+          `;
+
+          const date = document.createElement("p");
+          date.className = "muted";
+          date.textContent = job.discovered_date
+            ? "Discovered: " + new Date(job.discovered_date).toLocaleString()
+            : "Date unavailable";
+
+          const documents = document.createElement("div");
+          documents.className = "documents";
+
+          [
+            ["View Resume", job.resume_content, "secondary"],
+            ["View Cover Letter", job.cover_letter_content, "secondary"],
+            ["View Email Draft", job.email_draft_content, "secondary"],
+          ].forEach(([label, content, btnClass]) => {
+            const button = document.createElement("button");
+            button.textContent = label;
+            button.className = btnClass;
+
+            button.addEventListener("click", () => {
+              showDocument(label, content || "No content available");
+            });
+
+            documents.appendChild(button);
+          });
+
+          // Status change buttons
+          if (appStatus === 'draft') {
+            const createDraftBtn = document.createElement("button");
+            createDraftBtn.textContent = "Create Gmail Draft";
+            createDraftBtn.className = "secondary";
+            createDraftBtn.onclick = () => createGmailDraft(job.application_id);
+            documents.appendChild(createDraftBtn);
+          } else if (appStatus === 'pending_approval') {
+            const sendBtn = document.createElement("button");
+            sendBtn.textContent = "Send via Gmail";
+            sendBtn.className = "";
+            sendBtn.onclick = () => sendGmailDraft(job.application_id);
+            documents.appendChild(sendBtn);
+          } else if (appStatus === 'approved') {
+            const sendBtn = document.createElement("button");
+            sendBtn.textContent = "Mark as Sent";
+            sendBtn.className = "";
+            sendBtn.onclick = () => updateApplicationStatus(job.application_id, 'sent');
+            documents.appendChild(sendBtn);
+          }
+
+          card.append(heading, meta, date, documents);
+          container.appendChild(card);
+        });
+
+        statusElement.textContent = jobs.length + " saved application record(s) loaded.";
+
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    async function updateApplicationStatus(applicationId, status) {
+      try {
+        const response = await fetch(`/api/applications/${applicationId}/status`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status })
+        });
+
+        if (response.ok) {
+          statusElement.textContent = `Application status updated to ${status}`;
+          await loadJobs();
+        } else {
+          throw new Error("Failed to update status");
+        }
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    function showDocument(title, content) {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalTextarea").value = content;
+      document.getElementById("documentModal").style.display = "grid";
+    }
+
+    function hideDocumentModal() {
+      document.getElementById("documentModal").style.display = "none";
+    }
+
+    function copyModalContent() {
+      navigator.clipboard.writeText(document.getElementById("modalTextarea").value);
+      const btn = event.target;
+      const original = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => btn.textContent = original, 1500);
+    }
+
+    async function runSearch() {
+      const button = document.getElementById("searchBtn");
+
+      button.disabled = true;
+      button.textContent = "Searching...";
+      statusElement.textContent = "Running job search...";
+
+      try {
+        const response = await fetch("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" }
+        });
+
+        if (!response.ok) {
+          throw new Error("Job search failed");
+        }
+
+        const result = await response.json();
+        await loadJobs();
+        await loadFeeds();
+        await loadHistory();
+
+        statusElement.textContent = `Search completed! Found ${result.stats.totalFound} jobs, ${result.stats.totalNew} new.`;
+
+      } catch (error) {
+        statusElement.textContent = error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Run Job Search";
+      }
+    }
+
+    // RSS Feeds
+    async function loadFeeds() {
+      try {
+        const response = await fetch("/api/rss-feeds");
+        const feeds = await response.json();
+
+        feedsContainer.innerHTML = feeds.length === 0
+          ? '<div class="empty"><h3>No RSS feeds configured</h3><p>Click "Add RSS Feed" to add a job board feed.</p></div>'
+          : feeds.map(feed => `
+              <div class="feed-card">
+                <div class="feed-info">
+                  <h4>${feed.name}</h4>
+                  <p>
+                    <span class="badge ${feed.source}">${feed.source}</span>
+                    ${feed.location ? ` • ${feed.location}` : ''}
+                    <span class="badge ${feed.enabled ? 'enabled' : 'disabled'}">${feed.enabled ? 'Enabled' : 'Disabled'}</span>
+                  </p>
+                  <p class="muted" style="margin-top: 4px;">${feed.url}</p>
+                </div>
+                <div class="feed-actions">
+                  <button class="secondary" onclick="toggleFeed('${feed.id}', ${!feed.enabled})">
+                    ${feed.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                  <button class="danger" onclick="deleteFeed('${feed.id}')">Delete</button>
+                </div>
+              </div>
+            `).join('');
+      } catch (error) {
+        feedsContainer.innerHTML = '<div class="empty">Error loading feeds</div>';
+      }
+    }
+
+    function showAddFeedModal() {
+      document.getElementById("addFeedModal").style.display = "grid";
+    }
+
+    function hideAddFeedModal() {
+      document.getElementById("addFeedModal").style.display = "none";
+      document.getElementById("addFeedForm").reset();
+    }
+
+    async function submitAddFeed(e) {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const feedData = {
+        name: formData.get('name'),
+        url: formData.get('url'),
+        source: formData.get('source'),
+        location: formData.get('location')
+      };
+
+      try {
+        const response = await fetch("/api/rss-feeds", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(feedData)
+        });
+
+        if (response.ok) {
+          hideAddFeedModal();
+          await loadFeeds();
+          statusElement.textContent = "RSS feed added successfully!";
+        } else {
+          throw new Error("Failed to add feed");
+        }
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    async function toggleFeed(feedId, enabled) {
+      try {
+        await fetch(`/api/rss-feeds/${feedId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled })
+        });
+        await loadFeeds();
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    async function deleteFeed(feedId) {
+      if (!confirm("Delete this RSS feed?")) return;
+
+      try {
+        await fetch(`/api/rss-feeds/${feedId}`, { method: "DELETE" });
+        await loadFeeds();
+        statusElement.textContent = "RSS feed deleted";
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    // Search History
+    async function loadHistory() {
+      try {
+        const response = await fetch("/api/search-history");
+        const history = await response.json();
+
+        historyContainer.innerHTML = history.length === 0
+          ? '<div class="empty"><h3>No search history yet</h3><p>Run a job search to see history here.</p></div>'
+          : history.map(h => `
+              <div class="job-card">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
+                  <div>
+                    <h3 style="margin: 0 0 4px;">${h.search_query}</h3>
+                    <p class="muted" style="margin: 0;">Source: ${h.source} • ${new Date(h.executed_date).toLocaleString()}</p>
+                  </div>
+                  <div style="display: flex; gap: 12px; text-align: right;">
+                    <div>
+                      <div style="font-size: 24px; font-weight: bold;">${h.jobs_found}</div>
+                      <div class="muted">Found</div>
+                    </div>
+                    <div>
+                      <div style="font-size: 24px; font-weight: bold; color: ${h.jobs_new > 0 ? '#166534' : '#64748b'}">${h.jobs_new}</div>
+                      <div class="muted">New</div>
+                    </div>
+                    <span class="status-badge status-${h.status}">${h.status}</span>
+                  </div>
+                </div>
+                ${h.error_message ? `<p style="color: #dc2626; margin-top: 8px;">Error: ${h.error_message}</p>` : ''}
+              </div>
+            `).join('');
+      } catch (error) {
+        historyContainer.innerHTML = '<div class="empty">Error loading history</div>';
+      }
+    }
+
+    // ATS Companies
+    async function loadATSCompanies() {
+      try {
+        const response = await fetch("/api/ats-companies");
+        const companies = await response.json();
+
+        atsContainer.innerHTML = companies.length === 0
+          ? '<div class="empty"><h3>No ATS companies configured</h3><p>Click "Add ATS Company" to add companies using Lever, Greenhouse, Ashby, Workable, or Breeze for free job discovery.</p></div>'
+          : companies.map(company => `
+              <div class="feed-card">
+                <div class="feed-info">
+                  <h4>${company.name}</h4>
+                  <p>
+                    <span class="badge ${company.ats_type}">${company.ats_type.toUpperCase()}</span>
+                    <span class="badge ${company.enabled ? 'enabled' : 'disabled'}">${company.enabled ? 'Enabled' : 'Disabled'}</span>
+                  </p>
+                  <p class="muted" style="margin-top: 4px;">Slug: ${company.company_slug}</p>
+                </div>
+                <div class="feed-actions">
+                  <button class="secondary" onclick="toggleATSCompany('${company.id}', ${!company.enabled})">
+                    ${company.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                  <button class="danger" onclick="deleteATSCompany('${company.id}')">Delete</button>
+                </div>
+              </div>
+            `).join('');
+      } catch (error) {
+        atsContainer.innerHTML = '<div class="empty">Error loading ATS companies</div>';
+      }
+    }
+
+    function showAddATSModal() {
+      document.getElementById("addATSModal").style.display = "grid";
+    }
+
+    function hideAddATSModal() {
+      document.getElementById("addATSModal").style.display = "none";
+      document.getElementById("addATSForm").reset();
+    }
+
+    function updateATSPlaceholder(atsType) {
+      const slugInput = document.getElementById("atsSlug");
+      const helpText = document.getElementById("atsHelpText");
+      const placeholders = {
+        lever: "e.g., 'stripe' for jobs.lever.co/stripe",
+        greenhouse: "e.g., 'stripe' for boards.greenhouse.io/stripe",
+        ashby: "e.g., 'stripe' for jobs.ashbyhq.com/stripe",
+        workable: "e.g., 'stripe' for apply.workable.com/stripe",
+        breeze: "e.g., 'stripe' for stripe.breezy.hr",
+      };
+      slugInput.placeholder = placeholders[atsType] || "Enter company slug";
+      helpText.textContent = `Enter the company identifier used in their ${atsType} career page URL`;
+    }
+
+    async function submitAddATS(e) {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const companyData = {
+        name: formData.get('name'),
+        ats_type: formData.get('ats_type'),
+        company_slug: formData.get('company_slug')
+      };
+
+      if (!companyData.ats_type) {
+        statusElement.textContent = "Please select an ATS type";
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/ats-companies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(companyData)
+        });
+
+        if (response.ok) {
+          hideAddATSModal();
+          await loadATSCompanies();
+          statusElement.textContent = "ATS company added successfully!";
+        } else {
+          throw new Error("Failed to add ATS company");
+        }
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    async function toggleATSCompany(companyId, enabled) {
+      try {
+        await fetch(`/api/ats-companies/${companyId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled })
+        });
+        await loadATSCompanies();
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    async function deleteATSCompany(companyId) {
+      if (!confirm("Delete this ATS company?")) return;
+
+      try {
+        await fetch(`/api/ats-companies/${companyId}`, { method: "DELETE" });
+        await loadATSCompanies();
+        statusElement.textContent = "ATS company deleted";
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    // Tabs
+    function showTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+
+      document.getElementById(`tab-${tabName}`).classList.add('active');
+      document.querySelector(`.tab[data-tab="${tabName}"]`).classList.add('active');
+    }
+
+    // Close modals on overlay click
+    document.querySelectorAll('.modal-overlay').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.style.display = 'none';
+      });
+    });
+
+    // Initialize
+    init();
+  </script>
+</body>
+
+</html>
