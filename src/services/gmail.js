@@ -13,7 +13,7 @@ class GmailService {
    * Initialize Gmail API client
    */
   async initialize() {
-    if (this.initialized) return;
+    if (this.initialized) return true;
 
     const { clientId, clientSecret, redirectUri, scopes } = config.gmail;
 
