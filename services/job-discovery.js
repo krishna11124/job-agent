@@ -18,6 +18,41 @@ class JobDiscoveryService {
   }
 
   /**
+   * Extract skills from job description (shared with RSS service)
+   */
+  _extractSkills(description) {
+    const commonSkills = [
+      'react native', 'react', 'typescript', 'javascript', 'android', 'kotlin', 'java',
+      'swift', 'ios', 'flutter', 'dart', 'redux', 'context api', 'zustand', 'mobx',
+      'jest', 'testing library', 'espresso', 'junit', 'ci/cd', 'jenkins', 'bitrise',
+      'git', 'github', 'gitlab', 'rest api', 'graphql', 'firebase', 'aws', 'gcp',
+      'bluetooth', 'camera2', 'printer sdk', 'smartwatch', 'wear os',
+      'node.js', 'express', 'next.js', 'tailwind', 'html', 'css', 'sql', 'mongodb',
+      'postgresql', 'mysql', 'redis', 'docker', 'kubernetes', 'microservices'
+    ];
+
+    const lowerDesc = description.toLowerCase();
+    const foundSkills = commonSkills.filter(skill => lowerDesc.includes(skill.toLowerCase()));
+
+    // Capitalize properly
+    return foundSkills.map(skill => {
+      // Handle special cases
+      if (skill.toLowerCase() === 'ci/cd') return 'CI/CD';
+      if (skill.toLowerCase() === 'rest api') return 'REST API';
+      if (skill.toLowerCase() === 'node.js') return 'Node.js';
+      if (skill.toLowerCase() === 'aws') return 'AWS';
+      if (skill.toLowerCase() === 'gcp') return 'GCP';
+      if (skill.toLowerCase() === 'ios') return 'iOS';
+      if (skill.toLowerCase() === 'sql') return 'SQL';
+      if (skill.toLowerCase() === 'html') return 'HTML';
+      if (skill.toLowerCase() === 'css') return 'CSS';
+
+      // Capitalize each word
+      return skill.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    });
+  }
+
+  /**
    * Discover jobs from all configured sources
    */
   async discoverJobs(options = {}) {
@@ -141,6 +176,20 @@ class JobDiscoveryService {
     for (const company of atsCompanies) {
       if (!company.enabled) continue;
 
+      // Validate required fields
+      if (!company.ats_type) {
+        console.warn(`⚠️ Skipping company ${company.name || company.id}: missing ats_type`);
+        continue;
+      }
+      if (!company.company_slug) {
+        console.warn(`⚠️ Skipping company ${company.name || company.id}: missing company_slug`);
+        continue;
+      }
+      if (!company.name) {
+        console.warn(`⚠️ Skipping company ${company.id}: missing name`);
+        continue;
+      }
+
       try {
         console.log(`🔍 Fetching jobs from ${company.ats_type} for ${company.name}...`);
         const jobs = await this._fetchATSJobs(company);
@@ -171,6 +220,15 @@ class JobDiscoveryService {
    */
   async _fetchATSJobs(companyConfig) {
     const { ats_type, company_slug, name } = companyConfig;
+
+    // Validate required fields
+    if (!ats_type) {
+      throw new Error(`Missing ats_type for company: ${name}`);
+    }
+    if (!company_slug) {
+      throw new Error(`Missing company_slug for company: ${name} (${ats_type})`);
+    }
+
     const urlBuilder = this.atsConfigs[ats_type];
 
     if (!urlBuilder) {
@@ -493,6 +551,17 @@ class JobDiscoveryService {
     const unique = [];
 
     for (const job of jobs) {
+      // Skip jobs with missing required fields
+      if (!job.title || !job.company || !job.location) {
+        console.warn('⚠️ Skipping job with missing required fields:', {
+          id: job.id,
+          title: job.title,
+          company: job.company,
+          location: job.location
+        });
+        continue;
+      }
+
       // Create a fingerprint for deduplication
       const fingerprint = `${job.title.toLowerCase().trim()}|${job.company.toLowerCase().trim()}|${job.location.toLowerCase().trim()}`;
 

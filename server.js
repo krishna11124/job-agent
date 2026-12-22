@@ -530,6 +530,9 @@ async function runDailySearch() {
 
   const searchStartTime = new Date();
 
+  // Ensure profile is loaded before calculating match scores
+  await loadProfile();
+
   try {
     // Use the new job discovery service
     // Uses FREE sources: RSS feeds + ATS feeds (Lever, Greenhouse, Ashby, Workable, Breeze)

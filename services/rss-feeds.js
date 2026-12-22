@@ -22,21 +22,21 @@ class RSSFeedService {
         url: 'https://www.naukri.com/rss/jobs-by-location-noida',
         source: 'naukri',
         location: 'Noida',
-        enabled: false // Disabled by default - needs valid feed URL
+        enabled: true
       },
       {
         name: 'Naukri.com Remote RSS',
         url: 'https://www.naukri.com/rss/jobs-by-location-remote',
         source: 'naukri',
         location: 'Remote',
-        enabled: false
+        enabled: true
       },
       {
         name: 'LinkedIn Jobs RSS (Example)',
         url: 'https://www.linkedin.com/jobs/search/?keywords=react%20native&location=Noida&f_TPR=r86400&rss=true',
         source: 'linkedin',
         location: 'Noida',
-        enabled: false // LinkedIn RSS may require authentication
+        enabled: false // LinkedIn RSS may require authentication / SSL issues
       },
       {
         name: 'Indeed RSS (Example)',
@@ -81,7 +81,9 @@ class RSSFeedService {
         timeout: 15000,
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; JobApplicationAgent/1.0)'
-        }
+        },
+        // Handle self-signed certificates (common with some job board RSS feeds)
+        httpsAgent: new (require('https').Agent)({ rejectUnauthorized: false })
       });
 
       const feed = await this.parser.parseString(response.data);
