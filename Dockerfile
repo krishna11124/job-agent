@@ -1,17 +1,24 @@
 FROM node:18-slim
 
-# Install sqlite3 and native dependencies
-RUN apt-get update && apt-get install -y python3 build-essential pkg-config && rm -rf /var/lib/apt/lists/*
+# Install system dependencies for native builds
+RUN apt-get update && apt-get install -y \
+    python3 \
+    build-essential \
+    pkg-config \
+    libc6 \
+    libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
+# Copy package files and install dependencies
 COPY package*.json ./
-# Force rebuild of native modules for target platform
-RUN npm install --build-from-source
+# Clear node_modules to ensure no Mac binaries are copied
+RUN rm -rf node_modules && npm install --build-from-source
 
 COPY . .
 
-# Create data directory
+# Ensure data directory exists
 RUN mkdir -p /app/data
 
 EXPOSE 8080
