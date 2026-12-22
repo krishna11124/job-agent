@@ -1,4 +1,4 @@
-const sqlite3 = require('sqlite3').verbose();
+const BetterSqlite3 = require('better-sqlite3');
 const fs = require('fs');
 const path = require('path');
 
@@ -18,27 +18,19 @@ class Database {
     }
 
     this.initPromise = new Promise((resolve, reject) => {
-      // Ensure data directory exists
-      const dataDir = path.dirname(this.dbPath);
-      if (!fs.existsSync(dataDir)) {
-        fs.mkdirSync(dataDir, { recursive: true });
-      }
-
-      // Open database connection
-      this.db = new sqlite3.Database(this.dbPath, (err) => {
-        if (err) {
-          console.error('Database connection error:', err.message);
-          reject(err);
-          return;
+      try {
+        // Ensure data directory exists
+        const dataDir = path.dirname(this.dbPath);
+        if (!fs.existsSync(dataDir)) {
+          fs.mkdirSync(dataDir, { recursive: true });
         }
+
+        // Open database connection (synchronous with better-sqlite3)
+        this.db = new BetterSqlite3(this.dbPath);
         console.log(`✅ Connected to persistent SQLite database: ${this.dbPath}`);
 
         // Enable foreign keys
-        this.db.run('PRAGMA foreign_keys = ON', (err) => {
-          if (err) {
-            console.warn('Could not enable foreign keys:', err.message);
-          }
-        });
+        this.db.pragma('foreign_keys = ON');
 
         // Run schema initialization
         this._runSchema()
@@ -47,7 +39,10 @@ class Database {
             resolve(this);
           })
           .catch(reject);
-      });
+      } catch (err) {
+        console.error('Database connection error:', err.message);
+        reject(err);
+      }
     });
 
     return this.initPromise;
@@ -58,38 +53,33 @@ class Database {
    */
   _runSchema() {
     return new Promise((resolve, reject) => {
-      const schemaPath = path.join(__dirname, 'schema.sql');
-      const schema = fs.readFileSync(schemaPath, 'utf8');
+      try {
+        const schemaPath = path.join(__dirname, 'schema.sql');
+        const schema = fs.readFileSync(schemaPath, 'utf8');
 
-      // Parse SQL statements properly (handles triggers with semicolons)
-      const statements = this._parseSQLStatements(schema);
+        // Parse SQL statements properly (handles triggers with semicolons)
+        const statements = this._parseSQLStatements(schema);
 
-      this.db.serialize(() => {
-        let hasError = false;
-
-        statements.forEach((statement, index) => {
-          if (hasError) return;
-
-          this.db.run(statement, (err) => {
-            if (err) {
-              // Ignore "already exists" errors for indexes/triggers
-              if (!err.message.includes('already exists') && !err.message.includes('no such table')) {
-                console.error(`Schema error at statement ${index + 1}:`, err.message);
-                console.error('Statement:', statement.substring(0, 100));
-                hasError = true;
-                reject(err);
-              }
+        // Execute each statement
+        for (let index = 0; index < statements.length; index++) {
+          const statement = statements[index];
+          try {
+            this.db.exec(statement);
+          } catch (err) {
+            // Ignore "already exists" errors for indexes/triggers
+            if (!err.message.includes('already exists') && !err.message.includes('no such table')) {
+              console.error(`Schema error at statement ${index + 1}:`, err.message);
+              console.error('Statement:', statement.substring(0, 100));
+              reject(err);
+              return;
             }
-          });
-        });
-
-        // Wait a bit for all statements to complete
-        setTimeout(() => {
-          if (!hasError) {
-            resolve();
           }
-        }, 100);
-      });
+        }
+
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
     });
   }
 
@@ -165,12 +155,13 @@ class Database {
    */
   async all(sql, params = []) {
     const db = await this.getDb();
-    return new Promise((resolve, reject) => {
-      db.all(sql, params, (err, rows) => {
-        if (err) reject(err);
-        else resolve(rows);
-      });
-    });
+    try {
+      const stmt = db.prepare(sql);
+      const rows = stmt.all(params);
+      return rows;
+    } catch (err) {
+      throw err;
+    }
   }
 
   /**
@@ -178,12 +169,13 @@ class Database {
    */
   async get(sql, params = []) {
     const db = await this.getDb();
-    return new Promise((resolve, reject) => {
-      db.get(sql, params, (err, row) => {
-        if (err) reject(err);
-        else resolve(row);
-      });
-    });
+    try {
+      const stmt = db.prepare(sql);
+      const row = stmt.get(params);
+      return row;
+    } catch (err) {
+      throw err;
+    }
   }
 
   /**
@@ -191,12 +183,13 @@ class Database {
    */
   async run(sql, params = []) {
     const db = await this.getDb();
-    return new Promise((resolve, reject) => {
-      db.run(sql, params, function(err) {
-        if (err) reject(err);
-        else resolve({ id: this.lastID, changes: this.changes });
-      });
-    });
+    try {
+      const stmt = db.prepare(sql);
+      const result = stmt.run(params);
+      return { id: result.lastInsertRowid, changes: result.changes };
+    } catch (err) {
+      throw err;
+    }
   }
 
   /**
