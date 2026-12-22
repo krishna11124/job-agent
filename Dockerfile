@@ -13,8 +13,8 @@ WORKDIR /app
 # Copy package files
 COPY package*.json ./
 
-# Install dependencies freshly (clean install)
-RUN npm ci --build-from-source=sqlite3
+# Install dependencies (rebuild native modules for Linux)
+RUN npm install --build-from-source
 
 # Copy application code
 COPY . .
