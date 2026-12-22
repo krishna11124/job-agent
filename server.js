@@ -413,7 +413,7 @@ app.get('/api/gmail/auth-url', async (req, res) => {
   }
 });
 
-app.get('/auth/gmail/callback', async (req, res) => {
+app.get('/api/gmail/callback', async (req, res) => {
   try {
     const { code } = req.query;
     if (!code) {
