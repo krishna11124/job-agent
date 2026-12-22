@@ -1,7 +1,7 @@
-const { RSSFeedService } = require('./rss-feeds');
-const { database } = require('../db/init');
-const config = require('../config/env');
-const axios = require('axios');
+import { RSSFeedService } from './rss-feeds.js';
+import { database } from '../db/init.js';
+import config from '../config/env.js';
+import axios from 'axios';
 
 class JobDiscoveryService {
   constructor() {
@@ -704,4 +704,5 @@ class JobDiscoveryService {
   }
 }
 
-module.exports = { JobDiscoveryService };
+export { JobDiscoveryService };
+export default new JobDiscoveryService();

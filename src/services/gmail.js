@@ -1,6 +1,6 @@
-const { google } = require('googleapis');
-const { database } = require('../db/init');
-const config = require('../config/env');
+import { google } from 'googleapis';
+import { database } from '../db/init.js';
+import config from '../config/env.js';
 
 class GmailService {
   constructor() {
@@ -244,4 +244,5 @@ ${profile.email} | ${profile.phone}`;
 // Singleton instance
 const gmailService = new GmailService();
 
-module.exports = { GmailService, gmailService };
+export { GmailService, gmailService };
+export default gmailService;

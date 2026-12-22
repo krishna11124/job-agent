@@ -1,13 +1,17 @@
-const express = require('express');
-const cron = require('node-cron');
-const path = require('path');
+import express from 'express';
+import cron from 'node-cron';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 // Load environment configuration
-const config = require('./config/env');
-const { database } = require('./db/init');
-const { JobDiscoveryService } = require('./services/job-discovery');
-const { AIProvider } = require('./services/ai-provider');
-const { gmailService } = require('./services/gmail');
+import config from './src/config/env.js';
+import { database } from './src/db/init.js';
+import { JobDiscoveryService } from './src/services/job-discovery.js';
+import { AIProvider } from './src/services/ai-provider.js';
+import { gmailService } from './src/services/gmail.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = config.port;

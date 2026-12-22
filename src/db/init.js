@@ -1,10 +1,14 @@
-const BetterSqlite3 = require('better-sqlite3');
-const fs = require('fs');
-const path = require('path');
+import BetterSqlite3 from 'better-sqlite3';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 class Database {
   constructor(dbPath = null) {
-    this.dbPath = dbPath || process.env.DB_PATH || path.join(__dirname, '../data/jobs.db');
+    this.dbPath = dbPath || process.env.DB_PATH || path.join(__dirname, '../../data/jobs.db');
     this.db = null;
     this.initPromise = null;
   }
@@ -305,4 +309,5 @@ class Database {
 // Export singleton instance
 const database = new Database();
 
-module.exports = { Database, database };
+export { Database, database };
+export default database;

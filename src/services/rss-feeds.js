@@ -1,5 +1,7 @@
-const rssParser = require('rss-parser');
-const axios = require('axios');
+import rssParser from 'rss-parser';
+import axios from 'axios';
+import https from 'https';
+import { createHash } from 'crypto';
 
 class RSSFeedService {
   constructor() {
@@ -83,7 +85,7 @@ class RSSFeedService {
           'User-Agent': 'Mozilla/5.0 (compatible; JobApplicationAgent/1.0)'
         },
         // Handle self-signed certificates (common with some job board RSS feeds)
-        httpsAgent: new (require('https').Agent)({ rejectUnauthorized: false })
+        httpsAgent: new https.Agent({ rejectUnauthorized: false })
       });
 
       const feed = await this.parser.parseString(response.data);
@@ -287,8 +289,7 @@ class RSSFeedService {
    * Generate unique job ID
    */
   _generateJobId(identifier, source) {
-    const crypto = require('crypto');
-    const hash = crypto.createHash('md5').update(`${source}:${identifier}`).digest('hex');
+    const hash = createHash('md5').update(`${source}:${identifier}`).digest('hex');
     return `${source}_${hash.substring(0, 12)}`;
   }
 
@@ -311,4 +312,5 @@ class RSSFeedService {
   }
 }
 
-module.exports = { RSSFeedService };
+export { RSSFeedService };
+export default new RSSFeedService();

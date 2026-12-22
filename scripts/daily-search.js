@@ -1,4 +1,4 @@
-const axios = require('axios');
+import axios from 'axios';
 
 async function triggerSearch() {
   console.log("🚀 Starting Daily Job Search...");

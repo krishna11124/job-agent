@@ -1,19 +1,28 @@
 // AI Provider abstraction - supports Anthropic, OpenAI, and Google Gemini
 // Google Gemini has a generous free tier via Google AI Studio (https://aistudio.google.com/)
 
+let GoogleGenerativeAI;
+let Anthropic;
+let OpenAI;
+
 class AIProvider {
   constructor(config) {
     this.config = config;
     this.provider = config.ai?.provider || 'gemini'; // Default to free Gemini
     this.client = null;
+    this.model = null;
+    this.maxTokens = 4000;
     this._initialize();
   }
 
-  _initialize() {
+  async _initialize() {
     if (this.provider === 'gemini' && this.config.ai?.gemini?.apiKey) {
       // Google Gemini - FREE tier available
       try {
-        const { GoogleGenerativeAI } = require('@google/generative-ai');
+        if (!GoogleGenerativeAI) {
+          const module = await import('@google/generative-ai');
+          GoogleGenerativeAI = module.GoogleGenerativeAI;
+        }
         this.client = new GoogleGenerativeAI(this.config.ai.gemini.apiKey);
         this.model = this.client.getGenerativeModel({
           model: this.config.ai.gemini.model || 'gemini-1.5-flash',
@@ -29,7 +38,10 @@ class AIProvider {
     } else if (this.provider === 'anthropic' && this.config.ai?.anthropic?.apiKey) {
       // Anthropic (Paid)
       try {
-        const Anthropic = require('@anthropic-ai/sdk');
+        if (!Anthropic) {
+          const module = await import('@anthropic-ai/sdk');
+          Anthropic = module.default;
+        }
         this.client = new Anthropic({
           apiKey: this.config.ai.anthropic.apiKey,
         });
@@ -42,7 +54,10 @@ class AIProvider {
     } else if (this.provider === 'openai' && this.config.ai?.openai?.apiKey) {
       // OpenAI (Paid)
       try {
-        const OpenAI = require('openai');
+        if (!OpenAI) {
+          const module = await import('openai');
+          OpenAI = module.default;
+        }
         this.client = new OpenAI({
           apiKey: this.config.ai.openai.apiKey,
         });
@@ -459,4 +474,5 @@ ${profile.email}`;
   }
 }
 
-module.exports = { AIProvider };
+export { AIProvider };
+export default AIProvider;
