@@ -91,16 +91,45 @@ class GmailService {
   /**
    * Exchange authorization code for tokens
    */
+ 
+  /**
+   * Exchange authorization code for tokens
+   */
   async getTokensFromCode(code) {
     if (!this.oauth2Client) {
       throw new Error('Gmail not initialized - missing credentials');
     }
 
-    const { tokens } = await this.oauth2Client.getToken(code);
-    this.oauth2Client.setCredentials(tokens);
-    await this.saveTokens(tokens);
-    return tokens;
+    if (!code) {
+      throw new Error('Authorization code is missing');
+    }
+
+    try {
+      const { tokens } = await this.oauth2Client.getToken(code);
+
+      // Preserve existing refresh token if Google doesn't return a new one
+      const existingTokens = this.oauth2Client.credentials || {};
+
+      const updatedTokens = {
+        ...existingTokens,
+        ...tokens,
+        refresh_token:
+          tokens.refresh_token || existingTokens.refresh_token,
+      };
+
+      this.oauth2Client.setCredentials(updatedTokens);
+
+      await this.saveTokens(updatedTokens);
+
+      console.log('✅ Gmail OAuth authentication successful');
+
+      return updatedTokens;
+    } catch (err) {
+      console.error('❌ Gmail token exchange failed:', err.message);
+      throw new Error('Failed to authenticate Gmail account');
+    }
   }
+
 
   /**
    * Check if Gmail is authenticated
