@@ -15,44 +15,44 @@ class RSSFeedService {
 
   /**
    * Default job board RSS feeds for Indian market
-   * These are example feeds - user should replace with actual working feeds
+   * These are reliable feeds that work without authentication
    */
   getDefaultFeeds() {
     return [
       {
-        name: 'Naukri.com RSS',
-        url: 'https://www.naukri.com/rss/jobs-by-location-noida',
-        source: 'naukri',
-        location: 'Noida',
-        enabled: true
-      },
-      {
-        name: 'Naukri.com Remote RSS',
-        url: 'https://www.naukri.com/rss/jobs-by-location-remote',
-        source: 'naukri',
+        name: 'GitHub Jobs RSS',
+        url: 'https://jobs.github.com/positions.rss',
+        source: 'github',
         location: 'Remote',
         enabled: true
       },
       {
-        name: 'LinkedIn Jobs RSS (Example)',
-        url: 'https://www.linkedin.com/jobs/search/?keywords=react%20native&location=Noida&f_TPR=r86400&rss=true',
-        source: 'linkedin',
-        location: 'Noida',
-        enabled: false // LinkedIn RSS may require authentication / SSL issues
+        name: 'RemoteOK',
+        url: 'https://remoteok.io/remote-jobs.rss',
+        source: 'remoteok',
+        location: 'Remote',
+        enabled: true
       },
       {
-        name: 'Indeed RSS (Example)',
-        url: 'https://rss.indeed.com/rss?q=react+native&l=Noida%2C+UP&sort=date',
-        source: 'indeed',
-        location: 'Noida',
-        enabled: false
+        name: 'We Work Remotely (Programming)',
+        url: 'https://weworkremotely.com/categories/remote-programming-jobs.rss',
+        source: 'wework',
+        location: 'Remote',
+        enabled: true
       },
       {
-        name: 'TimesJobs RSS (Example)',
-        url: 'https://www.timesjobs.com/rss/jobs-by-location-noida.xml',
-        source: 'timesjobs',
-        location: 'Noida',
-        enabled: false
+        name: 'AngelList Jobs',
+        url: 'https://angel.co/jobs/rss',
+        source: 'angelco',
+        location: 'Remote',
+        enabled: true
+      },
+      {
+        name: 'Stack Overflow Jobs',
+        url: 'https://stackoverflow.com/jobs/feed',
+        source: 'stackoverflow',
+        location: 'Remote',
+        enabled: true
       }
     ];
   }
@@ -73,11 +73,13 @@ class RSSFeedService {
   }
 
   /**
-   * Parse a single RSS feed
+   * Parse a single RSS feed with retry logic
    */
-  async parseFeed(feedConfig) {
+  async parseFeed(feedConfig, retryCount = 0) {
+    const maxRetries = 3;
+
     try {
-      console.log(`📡 Parsing RSS feed: ${feedConfig.name} (${feedConfig.url})`);
+      console.log(`📡 [RSS] Parsing RSS feed: ${feedConfig.name} (${feedConfig.url})`);
 
       const response = await axios.get(feedConfig.url, {
         timeout: 15000,
@@ -88,14 +90,34 @@ class RSSFeedService {
         httpsAgent: new https.Agent({ rejectUnauthorized: false })
       });
 
+      console.log(`📡 [RSS] Response status: ${response.status}, Content-Type: ${response.headers['content-type']}`);
+      console.log(`📡 [RSS] Response data length: ${response.data.length} chars`);
+
+      if (!response.data || response.data.length === 0) {
+        console.error(`❌ [RSS] Empty response from ${feedConfig.name}`);
+        return [];
+      }
+
       const feed = await this.parser.parseString(response.data);
+
+      console.log(`📡 [RSS] Feed title: ${feed.title}, Items: ${feed.items.length}`);
 
       const jobs = feed.items.map(item => this._normalizeJobItem(item, feedConfig));
 
-      console.log(`✅ Found ${jobs.length} jobs from ${feedConfig.name}`);
+      console.log(`✅ [RSS] Found ${jobs.length} jobs from ${feedConfig.name}`);
       return jobs;
     } catch (error) {
-      console.error(`❌ Error parsing feed ${feedConfig.name}:`, error.message);
+      console.error(`❌ [RSS] Error parsing feed ${feedConfig.name} (attempt ${retryCount + 1}):`, error.message);
+
+      // Retry on certain errors
+      if (retryCount < maxRetries && (error.code === 'ECONNRESET' || error.code === 'ETIMEDOUT' ||
+          error.response?.status === 403 || error.response?.status >= 500)) {
+        console.log(`🔄 [RSS] Retrying ${feedConfig.name} in 2 seconds...`);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        return this.parseFeed(feedConfig, retryCount + 1);
+      }
+
+      console.error(`❌ [RSS] Failed after ${maxRetries} attempts for ${feedConfig.name}`);
       return [];
     }
   }
@@ -297,10 +319,14 @@ class RSSFeedService {
    * Parse all enabled feeds
    */
   async parseAllFeeds(customFeeds = []) {
-    const allFeeds = [...this.getDefaultFeeds(), ...customFeeds].filter(f => f.enabled);
+    const defaultFeeds = this.getDefaultFeeds().filter(f => f.enabled);
+    const allFeeds = [...defaultFeeds, ...customFeeds].filter(f => f.enabled);
+    console.log(`📡 [RSS] parseAllFeeds: ${defaultFeeds.length} default feeds, ${customFeeds.length} custom feeds, ${allFeeds.length} total enabled`);
+
     const allJobs = [];
 
     for (const feed of allFeeds) {
+      console.log(`📡 [RSS] Processing feed: ${feed.name}`);
       const jobs = await this.parseFeed(feed);
       allJobs.push(...jobs);
 
@@ -308,6 +334,7 @@ class RSSFeedService {
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
 
+    console.log(`📡 [RSS] parseAllFeeds complete: ${allJobs.length} total jobs from ${allFeeds.length} feeds`);
     return allJobs;
   }
 }

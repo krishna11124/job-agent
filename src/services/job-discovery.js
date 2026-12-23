@@ -2,6 +2,7 @@ import { RSSFeedService } from './rss-feeds.js';
 import { database } from '../db/init.js';
 import config from '../config/env.js';
 import axios from 'axios';
+import https from 'https';
 
 class JobDiscoveryService {
   constructor() {
@@ -62,70 +63,105 @@ class JobDiscoveryService {
       sources = ['rss', 'ats'] // 'rss', 'ats', 'linkedin', 'indeed', 'naukri', 'serpapi'
     } = options;
 
-    console.log(`🔍 Starting job discovery for location: ${location}`);
+    console.log(`🔍 [DISCOVERY] Starting job discovery for location: ${location}`);
+    console.log(`🔍 [DISCOVERY] Sources enabled: ${sources.join(', ')}`);
+    console.log(`🔍 [DISCOVERY] Max jobs per search: ${maxJobs}`);
     const allJobs = [];
     let totalFound = 0;
     let totalNew = 0;
 
     // 1. RSS Feeds (always available, no API keys needed)
     if (sources.includes('rss')) {
+      console.log(`🔍 [DISCOVERY] === RSS FEED SOURCE ===`);
       const rssJobs = await this._discoverFromRSS(location);
+      console.log(`🔍 [DISCOVERY] RSS jobs after location filter: ${rssJobs.length}`);
       allJobs.push(...rssJobs);
       totalFound += rssJobs.length;
     }
 
     // 2. ATS Feeds (FREE - Company career pages using Lever, Greenhouse, etc.)
     if (sources.includes('ats')) {
+      console.log(`🔍 [DISCOVERY] === ATS FEED SOURCE ===`);
       const atsJobs = await this._discoverFromATS(location);
+      console.log(`🔍 [DISCOVERY] ATS jobs after location filter: ${atsJobs.length}`);
       allJobs.push(...atsJobs);
       totalFound += atsJobs.length;
     }
 
     // 3. LinkedIn API (requires OAuth - Paid/Enterprise)
     if (sources.includes('linkedin') && config.jobApis.linkedin.clientId) {
+      console.log(`🔍 [DISCOVERY] === LINKEDIN SOURCE ===`);
       const linkedinJobs = await this._discoverFromLinkedIn(location);
+      console.log(`🔍 [DISCOVERY] LinkedIn jobs: ${linkedinJobs.length}`);
       allJobs.push(...linkedinJobs);
       totalFound += linkedinJobs.length;
+    } else if (sources.includes('linkedin')) {
+      console.log(`🔍 [DISCOVERY] === LINKEDIN SOURCE ===`);
+      console.log(`⚠️ [DISCOVERY] LinkedIn API not configured - skipping`);
     }
 
     // 4. Indeed API (requires publisher ID - Paid)
     if (sources.includes('indeed') && config.jobApis.indeed.publisherId) {
+      console.log(`🔍 [DISCOVERY] === INDEED SOURCE ===`);
       const indeedJobs = await this._discoverFromIndeed(location);
+      console.log(`🔍 [DISCOVERY] Indeed jobs: ${indeedJobs.length}`);
       allJobs.push(...indeedJobs);
       totalFound += indeedJobs.length;
+    } else if (sources.includes('indeed')) {
+      console.log(`🔍 [DISCOVERY] === INDEED SOURCE ===`);
+      console.log(`⚠️ [DISCOVERY] Indeed API not configured - skipping`);
     }
 
     // 5. Naukri API (requires API key - Paid)
     if (sources.includes('naukri') && config.jobApis.naukri.apiKey) {
+      console.log(`🔍 [DISCOVERY] === NAUKRI SOURCE ===`);
       const naukriJobs = await this._discoverFromNaukri(location);
+      console.log(`🔍 [DISCOVERY] Naukri jobs: ${naukriJobs.length}`);
       allJobs.push(...naukriJobs);
       totalFound += naukriJobs.length;
+    } else if (sources.includes('naukri')) {
+      console.log(`🔍 [DISCOVERY] === NAUKRI SOURCE ===`);
+      console.log(`⚠️ [DISCOVERY] Naukri API not configured - skipping`);
     }
 
     // 6. SerpApi (Google Jobs) - 100 free searches/month
     if (sources.includes('serpapi') && config.jobApis.serpapi?.apiKey) {
+      console.log(`🔍 [DISCOVERY] === SERPAPI SOURCE ===`);
       const serpJobs = await this._discoverFromSerpApi(location);
+      console.log(`🔍 [DISCOVERY] SerpApi jobs: ${serpJobs.length}`);
       allJobs.push(...serpJobs);
       totalFound += serpJobs.length;
+    } else if (sources.includes('serpapi')) {
+      console.log(`🔍 [DISCOVERY] === SERPAPI SOURCE ===`);
+      console.log(`⚠️ [DISCOVERY] SerpApi key not configured - skipping (Get free key at serpapi.com)`);
     }
 
     // 7. Custom job boards / company career pages
     if (sources.includes('custom')) {
+      console.log(`🔍 [DISCOVERY] === CUSTOM SOURCE ===`);
       const customJobs = await this._discoverFromCustomSources(location);
+      console.log(`🔍 [DISCOVERY] Custom jobs: ${customJobs.length}`);
       allJobs.push(...customJobs);
       totalFound += customJobs.length;
     }
 
     // Deduplicate jobs
+    console.log(`🔍 [DISCOVERY] Before deduplication: ${allJobs.length} jobs`);
     const uniqueJobs = this._deduplicateJobs(allJobs);
-    console.log(`📊 Total jobs found: ${totalFound}, After deduplication: ${uniqueJobs.length}`);
+    console.log(`📊 [DISCOVERY] Total jobs found: ${totalFound}, After deduplication: ${uniqueJobs.length}`);
 
     // Store new jobs in database
+    console.log(`🔍 [DISCOVERY] Storing ${uniqueJobs.length} unique jobs to database...`);
     const storedJobs = await this._storeJobs(uniqueJobs, location);
     totalNew = storedJobs.filter(j => j.isNew).length;
+    console.log(`🔍 [DISCOVERY] Database insert results: ${storedJobs.length} processed, ${totalNew} new, ${storedJobs.length - totalNew} duplicates`);
 
     // Log search history
     await this._logSearchHistory('job_discovery', 'mixed', totalFound, totalNew);
+
+    // Final verification - count jobs in database
+    const finalCount = await database.get('SELECT COUNT(*) as count FROM jobs');
+    console.log(`🔍 [DISCOVERY] Final job count in database: ${finalCount?.count || 0}`);
 
     return {
       jobs: storedJobs.map(j => j.job),
@@ -141,17 +177,44 @@ class JobDiscoveryService {
    * Discover jobs from RSS feeds
    */
   async _discoverFromRSS(location) {
+    console.log(`🔍 [RSS] Fetching custom RSS feeds from database...`);
     // Get user-configured RSS feeds from database or config
     const customFeeds = await this._getCustomFeeds();
+    console.log(`🔍 [RSS] Found ${customFeeds.length} enabled custom feeds in database`);
 
+    if (customFeeds.length === 0) {
+      console.log(`⚠️ [RSS] No custom feeds configured in database. Adding default feeds...`);
+    }
+
+    const defaultFeeds = this.rssService.getDefaultFeeds().filter(f => f.enabled);
+    console.log(`🔍 [RSS] Default feeds enabled: ${defaultFeeds.length}`);
+
+    const allFeeds = [...customFeeds, ...defaultFeeds].filter(f => f.enabled);
+    console.log(`🔍 [RSS] Total feeds to parse: ${allFeeds.length}`);
+
+    if (allFeeds.length === 0) {
+      console.log(`⚠️ [RSS] No enabled feeds found! Please add feeds via dashboard or enable default feeds.`);
+      return [];
+    }
+
+    console.log(`🔍 [RSS] Starting to parse all ${allFeeds.length} feeds...`);
     const jobs = await this.rssService.parseAllFeeds(customFeeds);
+    console.log(`🔍 [RSS] Total jobs parsed from all feeds: ${jobs.length}`);
+
+    // Log each job found from RSS
+    for (const job of jobs) {
+      console.log(`🔍 [RSS] Found job: "${job.title}" at ${job.company} [${job.location}] Source: ${job.source}`);
+    }
 
     // Filter by location if specified
     if (location && location !== 'All') {
-      return jobs.filter(job =>
+      const beforeFilter = jobs.length;
+      const filtered = jobs.filter(job =>
         job.location.toLowerCase().includes(location.toLowerCase()) ||
         job.location.toLowerCase() === 'remote'
       );
+      console.log(`🔍 [RSS] Location filter "${location}": ${beforeFilter} -> ${filtered.length} jobs`);
+      return filtered;
     }
 
     return jobs;
@@ -163,36 +226,42 @@ class JobDiscoveryService {
    * Add company names to the atsCompanies config or database
    */
   async _discoverFromATS(location) {
+    console.log(`🔍 [ATS] Fetching ATS companies from database...`);
     // Get ATS company configs from database
     const atsCompanies = await this._getATSCompanies();
+    console.log(`🔍 [ATS] Found ${atsCompanies.length} enabled ATS companies`);
 
     if (atsCompanies.length === 0) {
-      console.log('ℹ️ No ATS companies configured. Add companies via dashboard to enable free job discovery from Lever/Greenhouse/Ashby.');
+      console.log(`ℹ️ [ATS] No ATS companies configured. Add companies via dashboard to enable free job discovery from Lever/Greenhouse/Ashby.`);
       return [];
     }
 
     const allJobs = [];
 
     for (const company of atsCompanies) {
-      if (!company.enabled) continue;
+      if (!company.enabled) {
+        console.log(`🔍 [ATS] Skipping disabled company: ${company.name}`);
+        continue;
+      }
 
       // Validate required fields
       if (!company.ats_type) {
-        console.warn(`⚠️ Skipping company ${company.name || company.id}: missing ats_type`);
+        console.warn(`⚠️ [ATS] Skipping company ${company.name || company.id}: missing ats_type`);
         continue;
       }
       if (!company.company_slug) {
-        console.warn(`⚠️ Skipping company ${company.name || company.id}: missing company_slug`);
+        console.warn(`⚠️ [ATS] Skipping company ${company.name || company.id}: missing company_slug`);
         continue;
       }
       if (!company.name) {
-        console.warn(`⚠️ Skipping company ${company.id}: missing name`);
+        console.warn(`⚠️ [ATS] Skipping company ${company.id}: missing name`);
         continue;
       }
 
       try {
-        console.log(`🔍 Fetching jobs from ${company.ats_type} for ${company.name}...`);
+        console.log(`🔍 [ATS] Fetching jobs from ${company.ats_type} for ${company.name} (slug: ${company.company_slug})...`);
         const jobs = await this._fetchATSJobs(company);
+        console.log(`🔍 [ATS] Raw jobs fetched from ${company.name}: ${jobs.length}`);
 
         // Filter by location
         const filteredJobs = location && location !== 'All'
@@ -202,13 +271,18 @@ class JobDiscoveryService {
             )
           : jobs;
 
+        console.log(`🔍 [ATS] After location filter "${location}": ${jobs.length} -> ${filteredJobs.length} jobs`);
+        for (const job of filteredJobs) {
+          console.log(`🔍 [ATS] Found job: "${job.title}" at ${job.company} [${job.location}]`);
+        }
+
         allJobs.push(...filteredJobs);
-        console.log(`✅ Found ${filteredJobs.length} jobs from ${company.name} (${company.ats_type})`);
+        console.log(`✅ [ATS] Found ${filteredJobs.length} jobs from ${company.name} (${company.ats_type})`);
 
         // Be respectful - small delay
         await new Promise(resolve => setTimeout(resolve, 500));
       } catch (err) {
-        console.error(`❌ Error fetching from ${company.name} (${company.ats_type}):`, err.message);
+        console.error(`❌ [ATS] Error fetching from ${company.name} (${company.ats_type}):`, err.message);
       }
     }
 
@@ -236,11 +310,13 @@ class JobDiscoveryService {
     }
 
     const url = urlBuilder(company_slug);
+    console.log(`🔍 [ATS-HTTP] Fetching from URL: ${url}`);
     const response = await axios.get(url, {
       timeout: 15000,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; JobApplicationAgent/1.0)'
-      }
+      },
+      httpsAgent: new https.Agent({ rejectUnauthorized: false })
     });
 
     const jobs = this._normalizeATSJobs(response.data, ats_type, name);
@@ -547,18 +623,21 @@ class JobDiscoveryService {
    * Deduplicate jobs based on title, company, and location
    */
   _deduplicateJobs(jobs) {
+    console.log(`🔍 [DEDUP] Starting deduplication of ${jobs.length} jobs...`);
     const seen = new Map();
     const unique = [];
+    let skippedCount = 0;
 
     for (const job of jobs) {
       // Skip jobs with missing required fields
       if (!job.title || !job.company || !job.location) {
-        console.warn('⚠️ Skipping job with missing required fields:', {
+        console.warn(`⚠️ [DEDUP] Skipping job with missing required fields:`, {
           id: job.id,
           title: job.title,
           company: job.company,
           location: job.location
         });
+        skippedCount++;
         continue;
       }
 
@@ -572,14 +651,18 @@ class JobDiscoveryService {
         // Keep the one with more complete data
         const existing = seen.get(fingerprint);
         if ((job.description?.length || 0) > (existing.description?.length || 0)) {
+          console.log(`🔍 [DEDUP] Replacing duplicate ${existing.id} with more complete version`);
           seen.set(fingerprint, job);
           // Replace in unique array
           const idx = unique.findIndex(j => j === existing);
           if (idx !== -1) unique[idx] = job;
+        } else {
+          console.log(`🔍 [DEDUP] Duplicate found (keeping existing): "${job.title}" at ${job.company}`);
         }
       }
     }
 
+    console.log(`🔍 [DEDUP] Complete: ${unique.length} unique, ${jobs.length - unique.length} duplicates/skipped`);
     return unique;
   }
 
@@ -587,19 +670,24 @@ class JobDiscoveryService {
    * Store jobs in database
    */
   async _storeJobs(jobs, searchLocation) {
+    console.log(`🔍 [STORE] Starting to store ${jobs.length} jobs to database...`);
     const results = [];
 
     for (const job of jobs) {
       try {
+        console.log(`🔍 [STORE] Processing job: "${job.title}" at ${job.company} [ID: ${job.id}]`);
+
         // Check if job already exists
         const existing = await database.get('SELECT id FROM jobs WHERE id = ?', [job.id]);
 
         if (existing) {
+          console.log(`🔍 [STORE] Job already exists (duplicate): ${job.id}`);
           results.push({ job: { ...job, id: existing.id }, isNew: false });
           continue;
         }
 
         // Insert new job
+        console.log(`🔍 [STORE] Inserting new job: ${job.id}`);
         await database.run(
           `INSERT INTO jobs (id, title, company, location, description, skills_required,
                             salary_min, salary_max, salary_currency, job_url, source,
@@ -621,13 +709,15 @@ class JobDiscoveryService {
           ]
         );
 
+        console.log(`✅ [STORE] Successfully inserted job: ${job.id}`);
         results.push({ job, isNew: true });
       } catch (err) {
-        console.error(`❌ Error storing job ${job.id}:`, err.message);
+        console.error(`❌ [STORE] Error storing job ${job.id}:`, err.message);
         results.push({ job, isNew: false, error: err.message });
       }
     }
 
+    console.log(`🔍 [STORE] Completed. New: ${results.filter(r => r.isNew).length}, Duplicates/Errors: ${results.filter(r => !r.isNew).length}`);
     return results;
   }
 

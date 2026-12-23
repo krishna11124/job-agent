@@ -151,6 +151,12 @@ class Database {
     if (!this.db) {
       await this.initialize();
     }
+    // Check if connection is still open
+    if (this.db && this.db.openRead) {
+      return this.db;
+    }
+    // Reconnect if closed
+    await this.initialize();
     return this.db;
   }
 
@@ -255,7 +261,7 @@ class Database {
       experience_years: get('experience.totalYears', profile.experienceYears) || 7,
       relevant_experience_years: get('experience.relevantYears', profile.relevantExperienceYears) || 7,
       current_ctc_lpa: get('compensation.currentCtcLpa', profile.currentCtcLpa) || 8,
-      expected_salary_lpa: get('compensation.expectedCtcLpa', profile.expectedSalaryLpa) || '15-12',
+      expected_salary_lpa: get('compensation.expectedCtcLpa', profile.expectedSalaryLpa) || '12-15',
       notice_period_days: get('compensation.noticePeriodDays', profile.noticePeriodDays) || 15,
       location: get('personalInfo.location', profile.location) || 'Noida, India',
       skills: JSON.stringify(get('skills.languagesAndFrameworks', profile.skills) || [

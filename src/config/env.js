@@ -102,7 +102,7 @@ const defaultProfile = {
   },
   compensation: {
     currentCtcLpa: 8,
-    expectedCtcLpa: '15-12',
+    expectedCtcLpa: '12-15',
     noticePeriodDays: 15,
     noticePeriodText: '15 days/Immediately'
   },
@@ -293,7 +293,7 @@ const defaultProfile = {
   experienceYears: 7,
   relevantExperienceYears: 7,
   currentCtcLpa: 8,
-  expectedSalaryLpa: '15-12',
+  expectedSalaryLpa: '12-15',
   noticePeriodDays: 15,
   location: 'Noida, India',
   skills: [

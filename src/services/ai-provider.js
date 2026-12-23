@@ -465,12 +465,84 @@ ${profile.email}`;
       // Try to extract JSON from response
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
+        const parsed = JSON.parse(jsonMatch[0]);
+        // Ensure score is returned as a number for backward compatibility
+        if (typeof parsed.score !== 'number') {
+          parsed.score = parseInt(parsed.score) || 50;
+        }
+        return parsed;
       }
     } catch (e) {
       // Ignore parse errors
     }
     return this._fallbackMatchScore({}, {});
+  }
+
+  /**
+   * Generate a recruiter message for LinkedIn or email outreach
+   */
+  async generateRecruiterMessage(profile, job, type = 'linkedin') {
+    if (!this.client) {
+      return this._fallbackRecruiterMessage(profile, job, type);
+    }
+
+    const prompt = this._buildRecruiterMessagePrompt(profile, job, type);
+
+    try {
+      if (this.provider === 'gemini') {
+        const result = await this.model.generateContent(prompt);
+        const response = await result.response;
+        return response.text();
+      } else if (this.provider === 'anthropic') {
+        const response = await this.client.messages.create({
+          model: this.model,
+          max_tokens: this.maxTokens,
+          messages: [{ role: 'user', content: prompt }],
+        });
+        return response.content[0].text;
+      } else if (this.provider === 'openai') {
+        const response = await this.client.chat.completions.create({
+          model: this.model,
+          max_tokens: this.maxTokens,
+          messages: [{ role: 'user', content: prompt }],
+        });
+        return response.choices[0].message.content;
+      }
+    } catch (err) {
+      console.error('AI recruiter message generation failed:', err.message);
+      return this._fallbackRecruiterMessage(profile, job, type);
+    }
+  }
+
+  _buildRecruiterMessagePrompt(profile, job, type) {
+    const isLinkedIn = type === 'linkedin';
+    return `You are an expert recruiter outreach specialist. Write a ${isLinkedIn ? 'LinkedIn InMail/Connection message' : 'professional email'} to recruiters or hiring managers.
+
+CANDIDATE PROFILE:
+- Name: ${profile.name}
+- Experience: ${profile.experience_years || profile.experienceYears} years
+- Key Skills: ${(profile.skills || []).join(', ').slice(0, 10)}
+- Notable Projects: ${(profile.projects || []).map(p => p.name).join(', ')}
+
+JOB DETAILS:
+- Title: ${job.title}
+- Company: ${job.company}
+- Location: ${job.location}
+- Description: ${job.description}
+
+REQUIREMENTS:
+${isLinkedIn ? '1. Keep it concise for LinkedIn InMail (200-300 words max)\n' : '1. Write a professional outreach email (200-300 words max)\n'}2. Show genuine interest in joining ${job.company} as a ${job.title}
+3. Briefly highlight 2-3 relevant skills/experiences matching the job
+4. Include a clear call to action (request a conversation, send portfolio, etc.)
+5. Keep tone professional but personable
+6. End with contact information
+
+Return ONLY the message text.`;
+  }
+
+  _fallbackRecruiterMessage(profile, job, type) {
+    const isLinkedIn = type === 'linkedin';
+    return `${isLinkedIn ? 'Hi ' : 'Dear Hiring Manager,\n\n' }I'm reaching out regarding the ${job.title} opportunity at ${job.company}.\n\nWith ${profile.experience_years || profile.experienceYears}+ years of experience in React Native and cross-platform mobile development (including apps on Play Store and App Store), I believe I'd be a strong fit for this role.\n\nKey highlights:\n• Expertise in ${ (profile.skills || []).slice(0, 3).join(', ') }\n• Experience with production mobile apps at Expedien e-Solution and Valuecoder\n• Available to discuss opportunities\n\n${isLinkedIn ? '' : 'Please find my resume and cover letter attached for your review.\n'}I'd welcome the opportunity to discuss how my experience can contribute to ${job.company}.\n\nBest regards,\n${profile.name}\n${profile.email} | ${profile.phone}`;
   }
 }
 

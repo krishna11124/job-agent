@@ -51,108 +51,106 @@ async function loadProfile() {
   if (typeof PROFILE.exclude_employment_types === 'string') PROFILE.exclude_employment_types = JSON.parse(PROFILE.exclude_employment_types);
 }
 
-// Templates (fallback when AI not available)
-const resumeTemplate = (job) => `${PROFILE.name}
-Consultant Software Developer | React Native & React.js Specialist
-${PROFILE.phone} | ${PROFILE.email}
+// Generate application documents (AI-enhanced with fallback)
+async function generateApplicationDocuments(job) {
+  let resume, coverLetter;
+  let usedAi = false;
 
-PROFESSIONAL SUMMARY
-Consultant Software Developer with ${PROFILE.experience_years || PROFILE.experienceYears}+ years of experience building scalable cross-platform mobile applications using React Native, Android (Java/Kotlin), and TypeScript. Experienced in delivering production applications to the Play Store and App Store, integrating REST APIs, third-party SDKs, and native device features (Bluetooth SDK, Camera2 API, Printer SDK, Smartwatch Integration). Strong expertise in state management (Redux, Context API, Zustand), testing (Jest, JUnit, Espresso), and CI/CD (Jenkins, Bitrise).
+  try {
+    // Try AI generation first if client is available
+    if (aiProvider.client) {
+      console.log(`🤖 Generating AI-powered documents for: ${job.title} at ${job.company}`);
+      resume = await aiProvider.generateResume(PROFILE, job);
+      coverLetter = await aiProvider.generateCoverLetter(PROFILE, job);
+      usedAi = true;
+    } else {
+      console.log(`📝 Using template-based generation for: ${job.title} at ${job.company}`);
+      resume = await aiProvider._fallbackResume(PROFILE, job);
+      coverLetter = await aiProvider._fallbackCoverLetter(PROFILE, job);
+    }
+  } catch (err) {
+    console.error(`❌ Document generation error for ${job.title}:`, err.message);
+    // Always fall back to templates on error, but don't silently hide AI failures
+    resume = await aiProvider._fallbackResume(PROFILE, job);
+    coverLetter = await aiProvider._fallbackCoverLetter(PROFILE, job);
+  }
 
-TECHNICAL SKILLS
-• Mobile Development: React Native (CLI & Expo), Android (Java/Kotlin), iOS
-• Frontend: React.js, Next.js, TypeScript, JavaScript, HTML5, CSS3, Tailwind CSS
-• State Management: Redux, Context API, Zustand
-• Testing: Jest, React Testing Library, JUnit, Espresso
-• CI/CD & Tools: Jenkins, Bitrise, Git/GitHub, Jira, ClickUp
+  // Generate email draft based on job info
+  let emailDraft;
+  if (aiProvider.client && usedAi) {
+    const recruiterMessage = await aiProvider.generateRecruiterMessage(PROFILE, job, 'email');
+    emailDraft = JSON.stringify({
+      to: `careers@${job.company?.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+      subject: `Application: ${job.title} at ${job.company} - ${PROFILE.name}`,
+      body: recruiterMessage
+    });
+  } else {
+    const companyEmail = job.company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com';
+    emailDraft = JSON.stringify({
+      to: `careers@${companyEmail}`,
+      subject: `Application: ${job.title} at ${job.company} - ${PROFILE.name} (${PROFILE.experienceYears} yrs exp)`,
+      body: `Dear Hiring Manager,
 
-PROFESSIONAL EXPERIENCE
-• Senior Developer — ${job.company}
-  • Main project: ${job.title}
-  • Tech Stack: ${job.skills_required?.join(', ') || 'React Native, TypeScript'}
+I am writing to express my interest in the ${job.title} position at ${job.company}. With ${PROFILE.experienceYears}+ years of experience in React Native and Android development, I believe I would be a strong addition to your team.
 
-• Expedien e-Solution — ${(PROFILE.experience_years || PROFILE.experienceYears) - 2} years ago
-  • Tax India AI & Genpedien (AI Assistants)
-  • HPU / Luvas / MLSU / RTU Academic Apps (Play Store & App Store)
-
-EDUCATION
-${PROFILE.education}
-`;
-
-const coverLetterTemplate = (job) => `Dear Hiring Manager,
-
-I'm excited to apply for the ${job.title} position at ${job.company}. With ${PROFILE.experience_years || PROFILE.experienceYears}+ years of hands-on experience building production-grade React Native applications (published on Play Store and App Store), I bring deep expertise in cross-platform mobile development, native module integration, and scalable architecture.
-
-At Expedien e-Solution, I've led the development of multiple React Native applications including Tax India AI and academic management apps live on app stores with thousands of users.
-
-My ${PROFILE.notice_period_days || PROFILE.noticePeriodDays}-day notice period and expected CTC of ${PROFILE.expected_salary_lpa || PROFILE.expectedSalaryLpa} LPA align with your requirements. I'd welcome the opportunity to discuss how my experience can contribute to ${job.company}.
+Please find my resume and cover letter attached.
 
 Best regards,
 ${PROFILE.name}
-${PROFILE.phone}
-${PROFILE.email}
-`;
-
-const emailDraftTemplate = (job) => {
-  const companyEmail = job.company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com';
-  return {
-    to: `careers@${companyEmail}`,
-    subject: `Application: ${job.title} at ${job.company} - ${PROFILE.name} (${PROFILE.experience_years || PROFILE.experienceYears} yrs exp)`,
-    body: `Dear Hiring Manager,\n\nI am writing to express my interest in the ${job.title} position at ${job.company}. With ${PROFILE.experience_years || PROFILE.experienceYears}+ years of experience in React Native and Android development, I believe I would be a strong addition to your team.\n\nPlease find my resume and cover letter attached.\n\nBest regards,\n${PROFILE.name}\n${PROFILE.email} | ${PROFILE.phone}`
-  };
-};
-
-// Generate application documents (AI-enhanced with fallback)
-async function generateApplicationDocuments(job) {
-  // Try AI first, fallback to templates
-  let resume, coverLetter;
-
-  try {
-    // For now, use templates - AI can be enabled with API keys
-    resume = resumeTemplate(job);
-    coverLetter = coverLetterTemplate(job);
-
-    // TODO: Uncomment when AI is configured
-    // if (aiProvider.client) {
-    //   resume = await aiProvider.generateResume(PROFILE, job);
-    //   coverLetter = await aiProvider.generateCoverLetter(PROFILE, job);
-    // }
-  } catch (err) {
-    console.error('Document generation error, using templates:', err.message);
-    resume = resumeTemplate(job);
-    coverLetter = coverLetterTemplate(job);
+${PROFILE.email} | ${PROFILE.phone}`
+    });
   }
 
-  const emailDraft = JSON.stringify(emailDraftTemplate(job));
-
-  return { resume, coverLetter, emailDraft };
+  return { resume, coverLetter, emailDraft, usedAi };
 }
 
 // Calculate match score (AI-enhanced with fallback)
 async function calculateMatchScore(job) {
-  // For now, use simple algorithm - AI can be enabled with API keys
-  const userSkills = (PROFILE.skills || []).map(s => s.toLowerCase());
-  const jobSkills = (job.skills_required || []).map(s => s.toLowerCase());
+  let scoreResult;
 
-  if (jobSkills.length === 0) return 50;
-
-  const matches = jobSkills.filter(skill => userSkills.includes(skill)).length;
-  let score = Math.round((matches / jobSkills.length) * 100);
-
-  // Bonus for location match
-  const userLocation = (PROFILE.location || '').toLowerCase();
-  const jobLocation = (job.location || '').toLowerCase();
-  if (userLocation && jobLocation && (jobLocation.includes(userLocation) || userLocation.includes(jobLocation) || jobLocation === 'remote')) {
-    score = Math.min(100, score + 10);
+  try {
+    // Try AI generation first if client is available
+    if (aiProvider.client) {
+      console.log(`🤖 Calculating AI-powered match score for: ${job.title}`);
+      scoreResult = await aiProvider.calculateMatchScore(PROFILE, job);
+    } else {
+      console.log(`📊 Using template-based match scoring for: ${job.title}`);
+      scoreResult = aiProvider._fallbackMatchScore(PROFILE, job);
+    }
+  } catch (err) {
+    console.error(`❌ Match score calculation error for ${job.title}:`, err.message);
+    scoreResult = aiProvider._fallbackMatchScore(PROFILE, job);
   }
 
-  // TODO: Uncomment when AI is configured
-  // if (aiProvider.client) {
-  //   const aiScore = await aiProvider.calculateMatchScore(PROFILE, job);
-  //   score = aiScore.score;
-  // }
+  // Return score as number for backward compatibility
+  return typeof scoreResult === 'object' ? scoreResult.score : scoreResult;
+}
 
-  return score;
+// Get detailed match score breakdown (for API responses)
+async function getMatchScoreDetails(job) {
+  let scoreResult;
+
+  try {
+    if (aiProvider.client) {
+      scoreResult = await aiProvider.calculateMatchScore(PROFILE, job);
+    } else {
+      scoreResult = aiProvider._fallbackMatchScore(PROFILE, job);
+    }
+  } catch (err) {
+    console.error(`❌ Match score error:`, err.message);
+    scoreResult = aiProvider._fallbackMatchScore(PROFILE, job);
+  }
+
+  // Ensure we return the full object with all breakdown fields
+  if (typeof scoreResult === 'object' && scoreResult !== null) {
+    return scoreResult;
+  }
+
+  return {
+    score: scoreResult,
+    breakdown: {},
+    reasoning: 'Calculated using template-based scoring'
+  };
 }
 
 // Routes
