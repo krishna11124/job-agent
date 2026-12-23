@@ -28,15 +28,16 @@ class GmailService {
       redirectUri
     );
 
-    this.oauth2Client.setCredentials({
-      // Tokens will be loaded from database
-    });
-
     this.gmail = google.gmail({ version: 'v1', auth: this.oauth2Client });
     this.initialized = true;
 
     // Load saved tokens from database
-    await this.loadTokens();
+    const loaded = await this.loadTokens();
+    if (loaded) {
+      console.log('✅ Gmail service initialized with existing tokens');
+    } else {
+      console.log('ℹ️ Gmail service initialized - no tokens found. User needs to connect.');
+    }
 
     return true;
   }
@@ -46,14 +47,18 @@ class GmailService {
    */
   async loadTokens() {
     try {
-      const tokens = await database.get('SELECT value FROM user_profile WHERE key = ?', ['gmail_tokens']);
-      if (tokens && tokens.value) {
-        const parsed = JSON.parse(tokens.value);
+      const row = await database.get('SELECT value FROM user_profile WHERE key = ?', ['gmail_tokens']);
+      if (row && row.value) {
+        const parsed = JSON.parse(row.value);
         this.oauth2Client.setCredentials(parsed);
         console.log('✅ Gmail tokens loaded from database');
+        return true;
       }
+      console.log('ℹ️ No saved Gmail tokens found in database');
+      return false;
     } catch (err) {
-      console.log('ℹ️ No saved Gmail tokens found');
+      console.log('ℹ️ No saved Gmail tokens found:', err.message);
+      return false;
     }
   }
 
@@ -88,13 +93,6 @@ class GmailService {
     });
   }
 
-  /**
-   * Exchange authorization code for tokens
-   */
- 
-  /**
-   * Exchange authorization code for tokens
-   */
   async getTokensFromCode(code) {
     if (!this.oauth2Client) {
       throw new Error('Gmail not initialized - missing credentials');
@@ -141,12 +139,79 @@ class GmailService {
   }
 
   /**
+   * Refresh access token using refresh token
+   * This ensures tokens survive server restarts without requiring re-auth
+   */
+  async refreshTokenIfNeeded() {
+    if (!this.oauth2Client || !this.oauth2Client.credentials) {
+      return false;
+    }
+
+    const { access_token, expiry_date, refresh_token } = this.oauth2Client.credentials;
+
+    // If no refresh token, we need full re-auth
+    if (!refresh_token) {
+      return false;
+    }
+
+    // Check if token is expired or about to expire (within 5 minutes)
+    const now = Date.now();
+    const isExpired = access_token && (!expiry_date || now >= expiry_date - 300000);
+
+    if (!isExpired) {
+      return true; // Token still valid
+    }
+
+    console.log('🔄 Access token expired, refreshing...');
+
+    try {
+      if (!this.oauth2Client.credentials) {
+        this.oauth2Client.credentials = {};
+      }
+
+      const newTokens = await this.oauth2Client.refreshAccessToken();
+      const credentials = newTokens.credentials;
+
+      // Update credentials and save
+      this.oauth2Client.setCredentials(credentials);
+      await this.saveTokens(credentials);
+
+      console.log('✅ Access token refreshed successfully');
+      return true;
+    } catch (err) {
+      console.error('❌ Token refresh failed:', err.message);
+      // Clear credentials so we know we need to re-auth
+      this.oauth2Client.credentials = {};
+      return false;
+    }
+  }
+
+  /**
+   * Ensure we have valid credentials before any API call
+   * Handles automatic token refresh
+   */
+  async ensureValidCredentials() {
+    if (!this.initialized) {
+      await this.initialize();
+    }
+
+    // First try to refresh if needed
+    const refreshed = await this.refreshTokenIfNeeded();
+
+    // If we don't have any credentials, we're not authenticated
+    if (!this.isAuthenticated() && !refreshed) {
+      throw new Error('Gmail not authenticated. Please connect your Gmail account first.');
+    }
+
+    return true;
+  }
+
+  /**
    * Create a draft email
    */
   async createDraft(job, application) {
-    if (!this.gmail || !this.isAuthenticated()) {
-      throw new Error('Gmail not authenticated');
-    }
+    // Ensure we have valid credentials (auto-refresh if needed)
+    await this.ensureValidCredentials();
 
     // Build email content
     const emailContent = this.buildEmailContent(job, application);
@@ -184,9 +249,8 @@ class GmailService {
    * Send an email draft
    */
   async sendDraft(draftId) {
-    if (!this.gmail || !this.isAuthenticated()) {
-      throw new Error('Gmail not authenticated');
-    }
+    // Ensure we have valid credentials (auto-refresh if needed)
+    await this.ensureValidCredentials();
 
     try {
       const response = await this.gmail.users.drafts.send({
@@ -256,9 +320,8 @@ ${profile.email} | ${profile.phone}`;
    * Get user's email address
    */
   async getUserEmail() {
-    if (!this.gmail || !this.isAuthenticated()) {
-      throw new Error('Gmail not authenticated');
-    }
+    // Ensure we have valid credentials (auto-refresh if needed)
+    await this.ensureValidCredentials();
 
     try {
       const response = await this.gmail.users.getProfile({ userId: 'me' });
