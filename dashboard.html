@@ -491,21 +491,20 @@
 
     <!-- Tabs -->
     <div class="tabs" role="tablist">
-      <button class="tab active" role="tab" data-tab="applications" onclick="showTab('applications')">Applications</button>
-      <button class="tab" role="tab" data-tab="profile" onclick="showTab('profile')">Profile</button>
-      <button class="tab" role="tab" data-tab="rss" onclick="showTab('rss')">RSS Feeds</button>
-      <button class="tab" role="tab" data-tab="ats" onclick="showTab('ats')">ATS Companies</button>
-      <button class="tab" role="tab" data-tab="history" onclick="showTab('history')">Search History</button>
+      <button class="tab active" role="tab" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button>
+      <button class="tab" role="tab" data-tab="jobs" onclick="showTab('jobs')">Jobs</button>
+      <button class="tab" role="tab" data-tab="applications" onclick="showTab('applications')">Applications</button>
+      <button class="tab" role="tab" data-tab="email-drafts" onclick="showTab('email-drafts')">Email Drafts</button>
+      <button class="tab" role="tab" data-tab="settings" onclick="showTab('settings')">Settings</button>
     </div>
 
-    <!-- Applications Tab -->
-    <div class="tab-panel active" id="tab-applications" role="tabpanel">
-      <h2>Generated Applications</h2>
-      <div id="jobsContainer"></div>
-    </div>
+    <!-- Dashboard Tab -->
+    <div class="tab-panel active" id="tab-dashboard" role="tabpanel">
+      <div class="profile-preview" id="profilePreview">
+        <h3>Profile Overview</h3>
+        <div class="profile-grid" id="profileGrid"></div>
+      </div>
 
-    <!-- Profile Tab -->
-    <div class="tab-panel" id="tab-profile" role="tabpanel">
       <!-- Gmail Integration Section -->
       <div class="profile-preview" style="margin-bottom: 24px; background: #eff6ff; border: 1px solid #bfdbfe;">
         <h3 style="color: #1e40af; display: flex; justify-content: space-between; align-items: center;">
@@ -518,124 +517,69 @@
         </div>
       </div>
 
-      <div class="profile-preview" id="profilePreview">
-        <h3>Current Profile</h3>
-        <div class="profile-grid" id="profileGrid"></div>
+      <h3>Quick Actions</h3>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px;">
+        <button onclick="showTab('jobs'); runSearch()">Run Job Search</button>
+        <button class="secondary" onclick="showTab('applications')">View Applications</button>
+        <button class="secondary" onclick="showTab('email-drafts')">View Email Drafts</button>
+        <button class="secondary" onclick="showTab('settings')">Configure Settings</button>
       </div>
-
-      <h3>Edit Profile</h3>
-      <form id="profileForm">
-        <div class="form-row">
-          <div class="form-group">
-            <label>Full Name</label>
-            <input type="text" name="name" id="profileName" required>
-          </div>
-          <div class="form-group">
-            <label>Email</label>
-            <input type="email" name="email" id="profileEmail" required>
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>Phone</label>
-            <input type="tel" name="phone" id="profilePhone" required>
-          </div>
-          <div class="form-group">
-            <label>Location</label>
-            <input type="text" name="location" id="profileLocation" placeholder="e.g., Noida, UP">
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>Experience (Years)</label>
-            <input type="number" name="experienceYears" id="profileExperienceYears" min="0" max="50" step="0.01" placeholder="6.12">
-          </div>
-          <div class="form-group">
-            <label>Current CTC (LPA)</label>
-            <input type="number" name="currentCtcLpa" id="profileCurrentCtc" min="0" step="0.01" placeholder="8.40">
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>Expected CTC (LPA)</label>
-            <input type="text" name="expectedSalaryLpa" id="profileExpectedSalary" placeholder="Negotiable">
-          </div>
-          <div class="form-group">
-            <label>Notice Period (Days)</label>
-            <input type="number" name="noticePeriodDays" id="profileNoticePeriod" min="0" max="365">
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>Preferred Roles (comma-separated)</label>
-          <input type="text" name="preferredRoles" id="profilePreferredRoles" placeholder="React Native Developer, Android Developer">
-          <div class="skills-tags" id="preferredRolesTags"></div>
-        </div>
-
-        <div class="form-group">
-          <label>Skills (comma-separated)</label>
-          <input type="text" name="skills" id="profileSkillsInput" placeholder="React Native, TypeScript, Android, Kotlin, Redux...">
-          <div class="skills-tags" id="skillsTags"></div>
-        </div>
-
-        <div class="form-group">
-          <label>Education</label>
-          <textarea name="education" id="profileEducation" rows="3" placeholder="B.Tech Computer Science, XYZ University..."></textarea>
-        </div>
-
-        <!-- Work Experience Section -->
-        <div class="form-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <label>Work Experience</label>
-            <button type="button" class="secondary" style="font-size: 13px; padding: 6px 12px;" onclick="addWorkExperience()">+ Add Experience</button>
-          </div>
-          <div id="workExperienceContainer"></div>
-          <!-- Hidden input to store JSON for form submission -->
-          <input type="hidden" name="workExperience" id="profileWorkExperienceJson">
-        </div>
-
-        <!-- Projects Section -->
-        <div class="form-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <label>Projects</label>
-            <button type="button" class="secondary" style="font-size: 13px; padding: 6px 12px;" onclick="addProject()">+ Add Project</button>
-          </div>
-          <div id="projectsContainer"></div>
-          <!-- Hidden input to store JSON for form submission -->
-          <input type="hidden" name="projects" id="profileProjectsJson">
-        </div>
-
-        <button type="submit" class="secondary">Save Profile</button>
-      </form>
     </div>
 
-    <!-- RSS Feeds Tab -->
-    <div class="tab-panel" id="tab-rss" role="tabpanel">
+    <!-- Jobs Tab -->
+    <div class="tab-panel" id="tab-jobs" role="tabpanel">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
-        <h2>RSS Feed Management</h2>
-        <button onclick="showAddFeedModal()">Add RSS Feed</button>
+        <h2>Job Discovery</h2>
+        <button id="searchBtn" onclick="runSearch()">Run Job Search</button>
       </div>
-      <p class="muted" style="margin-bottom: 20px;">Manage RSS feeds for automated job discovery. Add feeds from job boards like Naukri, LinkedIn, Indeed, TimesJobs, or custom company career pages.</p>
-      <div id="feedsContainer"></div>
+      <p class="muted" style="margin-bottom: 20px;">Discover jobs from RSS feeds, ATS company career pages, and SerpApi. Click "Run Job Search" to start finding opportunities matching your profile.</p>
+      <div id="jobsContainer"></div>
     </div>
 
-    <!-- ATS Companies Tab -->
-    <div class="tab-panel" id="tab-ats" role="tabpanel">
+    <!-- Applications Tab -->
+    <div class="tab-panel" id="tab-applications" role="tabpanel">
+      <h2>Generated Applications</h2>
+      <div id="applicationsContainer"></div>
+    </div>
+
+    <!-- Email Drafts Tab -->
+    <div class="tab-panel" id="tab-email-drafts" role="tabpanel">
+      <h2>Email Drafts</h2>
+      <p class="muted" style="margin-bottom: 20px;">View and manage Gmail drafts created for job applications. Connect Gmail first from the Dashboard tab.</p>
+      <div id="emailDraftsContainer"></div>
+    </div>
+
+    <!-- Settings Tab -->
+    <div class="tab-panel" id="tab-settings" role="tabpanel">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
-        <h2>ATS Companies (Free Job Discovery)</h2>
-        <button onclick="showAddATSModal()">Add ATS Company</button>
+        <h2>Job Search Settings</h2>
       </div>
-      <p class="muted" style="margin-bottom: 20px;">Add companies using Lever, Greenhouse, Ashby, Workable, or Breeze ATS for FREE job discovery from their career pages. No API keys needed!</p>
-      <div id="atsContainer"></div>
-    </div>
 
-    <!-- Search History Tab -->
-    <div class="tab-panel" id="tab-history" role="tabpanel">
-      <h2>Search History</h2>
-      <div id="historyContainer"></div>
+      <!-- RSS Feeds Section -->
+      <div style="margin-bottom: 32px;">
+        <h3>RSS Feed Management</h3>
+        <p class="muted" style="margin-bottom: 16px;">Manage RSS feeds for automated job discovery. Add feeds from job boards like Naukri, LinkedIn, Indeed, TimesJobs, or custom company career pages.</p>
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
+          <button onclick="showAddFeedModal()">Add RSS Feed</button>
+        </div>
+        <div id="feedsContainer"></div>
+      </div>
+
+      <!-- ATS Companies Section -->
+      <div style="margin-bottom: 32px;">
+        <h3>ATS Companies (Free Job Discovery)</h3>
+        <p class="muted" style="margin-bottom: 16px;">Add companies using Lever, Greenhouse, Ashby, Workable, or Breeze ATS for FREE job discovery from their career pages. No API keys needed!</p>
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
+          <button onclick="showAddATSModal()">Add ATS Company</button>
+        </div>
+        <div id="atsContainer"></div>
+      </div>
+
+      <!-- Search History Section -->
+      <div>
+        <h3>Search History</h3>
+        <div id="historyContainer"></div>
+      </div>
     </div>
   </main>
 
@@ -731,18 +675,19 @@
   </div>
 
   <script>
-    const container = document.getElementById("jobsContainer");
-    const statusElement = document.getElementById("status");
+    const applicationsContainer = document.getElementById("applicationsContainer");
+    const jobsContainer = document.getElementById("jobsContainer");
+    const emailDraftsContainer = document.getElementById("emailDraftsContainer");
     const feedsContainer = document.getElementById("feedsContainer");
     const historyContainer = document.getElementById("historyContainer");
     const atsContainer = document.getElementById("atsContainer");
-
-    let currentProfile = {};
+    const statusElement = document.getElementById("status");
 
     // Initialize
     async function init() {
-      await loadProfile();
+      await loadApplications();
       await loadJobs();
+      await loadEmailDrafts();
       await loadFeeds();
       await loadATSCompanies();
       await loadHistory();
@@ -844,312 +789,6 @@
       }
     }
 
-    // Profile
-    async function loadProfile() {
-      try {
-        const response = await fetch("/api/profile");
-        if (response.ok) {
-          currentProfile = await response.json();
-          updateProfileUI();
-        }
-      } catch (error) {
-        console.error('Failed to load profile:', error);
-      }
-    }
-
-    function updateProfileUI() {
-      document.getElementById("userGreeting").textContent = `Welcome, ${currentProfile.name || 'User'}`;
-      document.getElementById("profileExperience").textContent = `${currentProfile.experienceYears || currentProfile.experience_years || 0}+ Years`;
-
-      // Populate form
-      document.getElementById("profileName").value = currentProfile.name || '';
-      document.getElementById("profileEmail").value = currentProfile.email || '';
-      document.getElementById("profilePhone").value = currentProfile.phone || '';
-      document.getElementById("profileLocation").value = currentProfile.location || '';
-      document.getElementById("profileExperienceYears").value = currentProfile.experienceYears || currentProfile.experience_years || '';
-      document.getElementById("profileCurrentCtc").value = currentProfile.currentCtcLpa || currentProfile.current_ctc_lpa || '';
-      document.getElementById("profileExpectedSalary").value = currentProfile.expectedSalaryLpa || currentProfile.expected_salary_lpa || '';
-      document.getElementById("profileNoticePeriod").value = currentProfile.noticePeriodDays || currentProfile.notice_period_days || '';
-
-      // Skills
-      const skills = currentProfile.skills || [];
-      document.getElementById("profileSkillsInput").value = skills.join(', ');
-      renderSkillsTags(skills);
-
-      // Preferred roles
-      const preferredRoles = currentProfile.preferred_roles || currentProfile.preferredRoles || [];
-      document.getElementById("profilePreferredRoles").value = preferredRoles.join(', ');
-      renderPreferredRolesTags(preferredRoles);
-
-      // Work experience - render dynamic form
-      const workExp = currentProfile.work_experience || currentProfile.workExperience || [];
-      renderWorkExperience(workExp);
-
-      // Projects - render dynamic form
-      const projects = currentProfile.projects || [];
-      renderProjects(projects);
-
-      // Preview
-      renderProfilePreview();
-    }
-
-    function renderSkillsTags(skills) {
-      const container = document.getElementById("skillsTags");
-      container.innerHTML = skills.map(skill => `
-        <span class="skill-tag">
-          ${skill}
-          <button type="button" onclick="removeSkill('${skill.replace(/'/g, "\\'")}')">&times;</button>
-        </span>
-      `).join('');
-    }
-
-    function removeSkill(skill) {
-      const input = document.getElementById("profileSkillsInput");
-      const skills = input.value.split(',').map(s => s.trim()).filter(s => s && s !== skill);
-      input.value = skills.join(', ');
-      renderSkillsTags(skills);
-    }
-
-    function renderPreferredRolesTags(roles) {
-      const container = document.getElementById("preferredRolesTags");
-      container.innerHTML = roles.map(role => `
-        <span class="skill-tag">
-          ${role}
-          <button type="button" onclick="removePreferredRole('${role.replace(/'/g, "\\'")}')">&times;</button>
-        </span>
-      `).join('');
-    }
-
-    function removePreferredRole(role) {
-      const input = document.getElementById("profilePreferredRoles");
-      const roles = input.value.split(',').map(r => r.trim()).filter(r => r && r !== role);
-      input.value = roles.join(', ');
-      renderPreferredRolesTags(roles);
-    }
-
-    function renderProfilePreview() {
-      const grid = document.getElementById("profileGrid");
-      const fields = [
-        { label: 'Name', value: currentProfile.name },
-        { label: 'Email', value: currentProfile.email },
-        { label: 'Phone', value: currentProfile.phone },
-        { label: 'Location', value: currentProfile.location },
-        { label: 'Experience', value: `${currentProfile.experienceYears || currentProfile.experience_years || 0} years` },
-        { label: 'Current CTC', value: `${currentProfile.currentCtcLpa || currentProfile.current_ctc_lpa || 0} LPA` },
-        { label: 'Expected CTC', value: `${currentProfile.expectedSalaryLpa || currentProfile.expected_salary_lpa || 'Negotiable'}` },
-        { label: 'Notice Period', value: `${currentProfile.noticePeriodDays || currentProfile.notice_period_days || 0} days` },
-        { label: 'Skills', value: (currentProfile.skills || []).join(', ') || 'None' },
-        { label: 'Preferred Roles', value: (currentProfile.preferred_roles || currentProfile.preferredRoles || []).join(', ') || 'None' },
-        { label: 'Employment Types', value: (currentProfile.employment_preferences || []).join(', ') || 'None' },
-      ];
-      grid.innerHTML = fields.map(f => `
-        <div class="profile-field">
-          <label>${f.label}</label>
-          <span>${f.value}</span>
-        </div>
-      `).join('');
-    }
-
-    // Work Experience dynamic form handling
-    let workExperienceCounter = 0;
-
-    function addWorkExperience(experience = null) {
-      const container = document.getElementById("workExperienceContainer");
-      const id = `workExp_${Date.now()}_${workExperienceCounter++}`;
-
-      const exp = experience || {
-        company: '',
-        role: '',
-        employmentDuration: '',
-        startDate: '',
-        endDate: '',
-        description: '',
-        technologies: ''
-      };
-
-      const div = document.createElement("div");
-      div.className = "work-experience-entry";
-      div.style.cssText = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 12px; position: relative;";
-      div.dataset.id = id;
-      div.innerHTML = `
-        <button type="button" onclick="removeWorkExperience('${id}')" style="position: absolute; top: 10px; right: 10px; background: #fef2f2; color: #dc2626; border: none; border-radius: 4px; width: 28px; height: 28px; cursor: pointer; font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center;">&times;</button>
-        <div class="form-row" style="margin-top: 8px;">
-          <div class="form-group">
-            <label>Company Name</label>
-            <input type="text" name="company" value="${escapeHtml(exp.company)}" placeholder="e.g., Expedien e-Solution" required>
-          </div>
-          <div class="form-group">
-            <label>Job Title / Role</label>
-            <input type="text" name="role" value="${escapeHtml(exp.role)}" placeholder="e.g., Senior Developer" required>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Employment Duration</label>
-            <input type="text" name="employmentDuration" value="${escapeHtml(exp.employmentDuration)}" placeholder="e.g., 2022 - Present">
-          </div>
-          <div class="form-group">
-            <label>Start Date</label>
-            <input type="month" name="startDate" value="${exp.startDate || ''}">
-          </div>
-          <div class="form-group">
-            <label>End Date</label>
-            <input type="month" name="endDate" value="${exp.endDate || ''}">
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Job Description</label>
-          <textarea name="description" rows="3" placeholder="Key responsibilities, achievements, tech stack...">${escapeHtml(exp.description)}</textarea>
-        </div>
-        <div class="form-group">
-          <label>Technologies Used</label>
-          <input type="text" name="technologies" value="${escapeHtml(exp.technologies)}" placeholder="React Native, TypeScript, Redux, Android, iOS...">
-        </div>
-      `;
-      container.appendChild(div);
-    }
-
-    function removeWorkExperience(id) {
-      const element = document.querySelector(`[data-id="${id}"]`);
-      if (element) element.remove();
-    }
-
-    function collectWorkExperience() {
-      const entries = document.querySelectorAll('#workExperienceContainer .work-experience-entry');
-      const experiences = [];
-      entries.forEach(entry => {
-        const company = entry.querySelector('[name="company"]').value.trim();
-        const role = entry.querySelector('[name="role"]').value.trim();
-        const employmentDuration = entry.querySelector('[name="employmentDuration"]').value.trim();
-        const startDate = entry.querySelector('[name="startDate"]').value;
-        const endDate = entry.querySelector('[name="endDate"]').value;
-        const description = entry.querySelector('[name="description"]').value.trim();
-        const technologies = entry.querySelector('[name="technologies"]').value.trim();
-
-        if (company || role) {
-          experiences.push({
-            company,
-            role,
-            employmentDuration,
-            startDate,
-            endDate,
-            description,
-            technologies
-          });
-        }
-      });
-      return experiences;
-    }
-
-    function renderWorkExperience(experiences) {
-      const container = document.getElementById("workExperienceContainer");
-      container.innerHTML = '';
-      workExperienceCounter = 0;
-
-      if (experiences && experiences.length > 0) {
-        experiences.forEach(exp => addWorkExperience(exp));
-      } else {
-        // Add one empty entry by default
-        addWorkExperience();
-      }
-
-      // Update hidden JSON input
-      document.getElementById("profileWorkExperienceJson").value = JSON.stringify(collectWorkExperience());
-    }
-
-    // Projects dynamic form handling
-    let projectsCounter = 0;
-
-    function addProject(project = null) {
-      const container = document.getElementById("projectsContainer");
-      const id = `project_${Date.now()}_${projectsCounter++}`;
-
-      const proj = project || {
-        name: '',
-        description: '',
-        technologies: '',
-        url: '',
-        role: ''
-      };
-
-      const div = document.createElement("div");
-      div.className = "project-entry";
-      div.style.cssText = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 12px; position: relative;";
-      div.dataset.id = id;
-      div.innerHTML = `
-        <button type="button" onclick="removeProject('${id}')" style="position: absolute; top: 10px; right: 10px; background: #fef2f2; color: #dc2626; border: none; border-radius: 4px; width: 28px; height: 28px; cursor: pointer; font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center;">&times;</button>
-        <div class="form-row" style="margin-top: 8px;">
-          <div class="form-group">
-            <label>Project Name</label>
-            <input type="text" name="name" value="${escapeHtml(proj.name)}" placeholder="e.g., Tax India AI" required>
-          </div>
-          <div class="form-group">
-            <label>Your Role</label>
-            <input type="text" name="role" value="${escapeHtml(proj.role)}" placeholder="e.g., Lead Developer, Architect">
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Project Description</label>
-          <textarea name="description" rows="3" placeholder="What the project does, your contributions, scale, outcomes...">${escapeHtml(proj.description)}</textarea>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Technologies Used</label>
-            <input type="text" name="technologies" value="${escapeHtml(proj.technologies)}" placeholder="React Native, TypeScript, Redux, Node.js...">
-          </div>
-          <div class="form-group">
-            <label>Project URL (optional)</label>
-            <input type="url" name="url" value="${escapeHtml(proj.url)}" placeholder="https://github.com/... or live demo URL">
-          </div>
-        </div>
-      `;
-      container.appendChild(div);
-    }
-
-    function removeProject(id) {
-      const element = document.querySelector(`[data-id="${id}"]`);
-      if (element) element.remove();
-    }
-
-    function collectProjects() {
-      const entries = document.querySelectorAll('#projectsContainer .project-entry');
-      const projects = [];
-      entries.forEach(entry => {
-        const name = entry.querySelector('[name="name"]').value.trim();
-        const description = entry.querySelector('[name="description"]').value.trim();
-        const technologies = entry.querySelector('[name="technologies"]').value.trim();
-        const url = entry.querySelector('[name="url"]').value.trim();
-        const role = entry.querySelector('[name="role"]').value.trim();
-
-        if (name) {
-          projects.push({
-            name,
-            description,
-            technologies,
-            url,
-            role
-          });
-        }
-      });
-      return projects;
-    }
-
-    function renderProjects(projects) {
-      const container = document.getElementById("projectsContainer");
-      container.innerHTML = '';
-      projectsCounter = 0;
-
-      if (projects && projects.length > 0) {
-        projects.forEach(proj => addProject(proj));
-      } else {
-        // Add one empty entry by default
-        addProject();
-      }
-
-      // Update hidden JSON input
-      document.getElementById("profileProjectsJson").value = JSON.stringify(collectProjects());
-    }
-
     // Helper to escape HTML
     function escapeHtml(text) {
       if (!text) return '';
@@ -1158,64 +797,8 @@
       return div.innerHTML;
     }
 
-    document.getElementById("profileForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-
-      // Collect work experience and projects from dynamic forms before creating FormData
-      const workExperience = collectWorkExperience();
-      const projects = collectProjects();
-
-      // Update hidden inputs
-      document.getElementById("profileWorkExperienceJson").value = JSON.stringify(workExperience);
-      document.getElementById("profileProjectsJson").value = JSON.stringify(projects);
-
-      const formData = new FormData(e.target);
-      const updates = {};
-
-      // Parse skills
-      const skillsStr = formData.get('skills');
-      const skills = skillsStr.split(',').map(s => s.trim()).filter(s => s);
-
-      // Parse preferred roles
-      const preferredRolesStr = formData.get('preferredRoles') || '';
-      const preferredRoles = preferredRolesStr.split(',').map(r => r.trim()).filter(r => r);
-
-      updates.name = formData.get('name');
-      updates.email = formData.get('email');
-      updates.phone = formData.get('phone');
-      updates.location = formData.get('location');
-      updates.experienceYears = parseFloat(formData.get('experienceYears')) || 0;
-      updates.currentCtcLpa = parseFloat(formData.get('currentCtcLpa')) || 0;
-      updates.expectedSalaryLpa = formData.get('expectedSalaryLpa');
-      updates.noticePeriodDays = parseInt(formData.get('noticePeriodDays')) || 0;
-      updates.skills = skills;
-      updates.preferredRoles = preferredRoles;
-      updates.employmentPreferences = ['Full-time', 'Freelance']; // Default values
-      updates.excludeEmploymentTypes = ['Contract-to-Hire (C2H)']; // Default values
-      updates.education = formData.get('education');
-      updates.workExperience = workExperience;
-      updates.projects = projects;
-
-      try {
-        const response = await fetch("/api/profile", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(updates)
-        });
-
-        if (response.ok) {
-          statusElement.textContent = "Profile saved successfully!";
-          await loadProfile();
-        } else {
-          throw new Error("Failed to save profile");
-        }
-      } catch (error) {
-        statusElement.textContent = "Error: " + error.message;
-      }
-    });
-
-    // Jobs
-    async function loadJobs() {
+    // Applications (saved applications with status)
+    async function loadApplications() {
       try {
         const response = await fetch("/api/jobs");
 
@@ -1230,10 +813,10 @@
         const pendingCount = jobs.filter(j => j.application_status === 'draft' || j.application_status === 'pending_approval').length;
         document.getElementById("pendingCount").textContent = pendingCount;
 
-        container.innerHTML = "";
+        applicationsContainer.innerHTML = "";
 
         if (!jobs.length) {
-          container.innerHTML = `
+          applicationsContainer.innerHTML = `
             <div class="empty">
               <h3>No applications yet</h3>
               <p>Run a job search to start processing opportunities.</p>
@@ -1312,13 +895,166 @@
           }
 
           card.append(heading, meta, date, documents);
-          container.appendChild(card);
+          applicationsContainer.appendChild(card);
         });
 
         statusElement.textContent = jobs.length + " saved application record(s) loaded.";
 
       } catch (error) {
         statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    // Jobs (discovered job opportunities)
+    async function loadJobs() {
+      try {
+        const response = await fetch("/api/jobs/discovered");
+
+        if (!response.ok) {
+          throw new Error("Unable to load discovered jobs");
+        }
+
+        const jobs = await response.json();
+
+        jobsContainer.innerHTML = "";
+
+        if (!jobs.length) {
+          jobsContainer.innerHTML = `
+            <div class="empty">
+              <h3>No discovered jobs yet</h3>
+              <p>Run a job search to discover new opportunities.</p>
+            </div>
+          `;
+          return;
+        }
+
+        jobs.forEach((job) => {
+          const card = document.createElement("div");
+          card.className = "job-card";
+
+          const matchScore = job.match_score || 0;
+          const matchClass = matchScore >= 70 ? 'high' : matchScore >= 40 ? 'medium' : 'low';
+
+          const heading = document.createElement("h3");
+          heading.textContent = job.title || "Untitled job";
+
+          const meta = document.createElement("div");
+          meta.style.cssText = "display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; align-items: center;";
+          meta.innerHTML = `
+            <span class="muted">${job.company || "Company not specified"}</span>
+            <span class="muted">📍 ${job.location || "Location not specified"}</span>
+            <span class="muted">💰 ${job.salary_min && job.salary_max ? `₹${(job.salary_min/100000).toFixed(0)}-${(job.salary_max/100000).toFixed(0)} LPA` : 'Salary not specified'}</span>
+            <span class="match-score ${matchClass}">Match: ${matchScore}%</span>
+            <span class="status-badge status-discovered">Discovered</span>
+          `;
+
+          const date = document.createElement("p");
+          date.className = "muted";
+          date.textContent = job.discovered_date
+            ? "Discovered: " + new Date(job.discovered_date).toLocaleString()
+            : "Date unavailable";
+
+          const description = document.createElement("p");
+          description.style.cssText = "margin: 12px 0; line-height: 1.6;";
+          description.textContent = job.description || "No description available";
+
+          const actions = document.createElement("div");
+          actions.className = "documents";
+
+          const applyBtn = document.createElement("button");
+          applyBtn.textContent = "Create Application";
+          applyBtn.className = "";
+          applyBtn.onclick = () => createApplicationFromJob(job.id);
+          actions.appendChild(applyBtn);
+
+          [
+            ["View Description", job.description, "secondary"],
+          ].forEach(([label, content, btnClass]) => {
+            const button = document.createElement("button");
+            button.textContent = label;
+            button.className = btnClass;
+
+            button.addEventListener("click", () => {
+              showDocument(label, content || "No content available");
+            });
+
+            actions.appendChild(button);
+          });
+
+          card.append(heading, meta, date, description, actions);
+          jobsContainer.appendChild(card);
+        });
+
+      } catch (error) {
+        statusElement.textContent = "Error loading jobs: " + error.message;
+      }
+    }
+
+    // Email Drafts
+    async function loadEmailDrafts() {
+      try {
+        const response = await fetch("/api/gmail/drafts");
+
+        if (!response.ok) {
+          throw new Error("Unable to load email drafts");
+        }
+
+        const drafts = await response.json();
+
+        emailDraftsContainer.innerHTML = "";
+
+        if (!drafts.length) {
+          emailDraftsContainer.innerHTML = `
+            <div class="empty">
+              <h3>No email drafts yet</h3>
+              <p>Create applications to generate email drafts.</p>
+            </div>
+          `;
+          return;
+        }
+
+        drafts.forEach((draft) => {
+          const card = document.createElement("div");
+          card.className = "job-card";
+
+          const heading = document.createElement("h3");
+          heading.textContent = draft.subject || "Email Draft";
+
+          const meta = document.createElement("div");
+          meta.style.cssText = "display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; align-items: center;";
+          meta.innerHTML = `
+            <span class="muted">To: ${draft.to || "Not specified"}</span>
+            <span class="muted">📅 ${draft.created_at ? new Date(draft.created_at).toLocaleString() : "Date unavailable"}</span>
+            <span class="status-badge status-${draft.status || 'draft'}">${draft.status || 'draft'}</span>
+          `;
+
+          const body = document.createElement("p");
+          body.style.cssText = "margin: 12px 0; line-height: 1.6; white-space: pre-wrap;";
+          body.textContent = draft.body || "No content";
+
+          const actions = document.createElement("div");
+          actions.className = "documents";
+
+          const viewBtn = document.createElement("button");
+          viewBtn.textContent = "View Full Draft";
+          viewBtn.className = "secondary";
+          viewBtn.onclick = () => showDocument("Email Draft", draft.body || "No content");
+          actions.appendChild(viewBtn);
+
+          if (draft.status === 'draft') {
+            const sendBtn = document.createElement("button");
+            sendBtn.textContent = "Send via Gmail";
+            sendBtn.className = "";
+            sendBtn.onclick = () => sendGmailDraftById(draft.id);
+            actions.appendChild(sendBtn);
+          }
+
+          card.append(heading, meta, body, actions);
+          emailDraftsContainer.appendChild(card);
+        });
+
+      } catch (error) {
+        statusElement.textContent = "Error loading email drafts: " + error.message;
       }
     }
 
@@ -1377,7 +1113,9 @@
         }
 
         const result = await response.json();
+        await loadApplications();
         await loadJobs();
+        await loadEmailDrafts();
         await loadFeeds();
         await loadHistory();
 
@@ -1388,6 +1126,50 @@
       } finally {
         button.disabled = false;
         button.textContent = "Run Job Search";
+      }
+    }
+
+    async function createApplicationFromJob(jobId) {
+      try {
+        statusElement.textContent = "Creating application...";
+        const response = await fetch("/api/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId })
+        });
+
+        if (response.ok) {
+          statusElement.textContent = "Application created successfully!";
+          await loadApplications();
+          await loadJobs();
+          await loadEmailDrafts();
+        } else {
+          throw new Error("Failed to create application");
+        }
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
+      }
+    }
+
+    async function sendGmailDraftById(draftId) {
+      if (!confirm("Send this email draft from your Gmail?")) return;
+
+      try {
+        statusElement.textContent = "Sending email...";
+        const response = await fetch("/api/gmail/send-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ draftId })
+        });
+
+        if (response.ok) {
+          statusElement.textContent = "Email sent successfully!";
+          await loadEmailDrafts();
+        } else {
+          throw new Error("Failed to send email");
+        }
+      } catch (error) {
+        statusElement.textContent = "Error: " + error.message;
       }
     }
 

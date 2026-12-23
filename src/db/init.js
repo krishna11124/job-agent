@@ -236,46 +236,81 @@ class Database {
   /**
    * Initialize default user profile data
    * Uses INSERT OR IGNORE to only create defaults if no profile exists
+   * Supports both new nested structure and legacy flat structure
    */
   async initializeUserProfile(profile) {
+    // Extract values from new nested structure or legacy flat structure
+    const get = (path, fallback) => {
+      const keys = path.split('.');
+      let value = profile;
+      for (const key of keys) {
+        if (value === undefined || value === null) return fallback;
+        value = value[key];
+      }
+      return value !== undefined && value !== null ? value : fallback;
+    };
+
     const defaults = {
-      name: profile.name || 'Krishna Sharma',
-      experience_years: profile.experienceYears || 6.12,
-      relevant_experience_years: profile.relevantExperienceYears || 6.12,
-      current_ctc_lpa: profile.currentCtcLpa || 8.40,
-      expected_salary_lpa: profile.expectedSalaryLpa || 'Negotiable',
-      notice_period_days: profile.noticePeriodDays || 15,
-      location: profile.location || 'Noida, India',
-      skills: JSON.stringify(profile.skills || [
-        'React Native', 'React.js', 'JavaScript', 'TypeScript',
-        'Java', 'Android', 'iOS', 'REST APIs',
-        'Redux', 'Zustand', 'Context API'
+      name: get('personalInfo.name', profile.name) || 'Krishna Kant Sharma',
+      experience_years: get('experience.totalYears', profile.experienceYears) || 7,
+      relevant_experience_years: get('experience.relevantYears', profile.relevantExperienceYears) || 7,
+      current_ctc_lpa: get('compensation.currentCtcLpa', profile.currentCtcLpa) || 8,
+      expected_salary_lpa: get('compensation.expectedCtcLpa', profile.expectedSalaryLpa) || '15-12',
+      notice_period_days: get('compensation.noticePeriodDays', profile.noticePeriodDays) || 15,
+      location: get('personalInfo.location', profile.location) || 'Noida, India',
+      skills: JSON.stringify(get('skills.languagesAndFrameworks', profile.skills) || [
+        'React Native', 'Expo', 'React.js', 'Next.js', 'TypeScript', 'JavaScript',
+        'Node.js', 'Java', 'Kotlin', 'Android', 'Angular', 'HTML', 'CSS',
+        'Redux', 'Context API', 'Zustand',
+        'REST APIs', 'Axios', 'Fetch', 'Third-Party SDKs', 'Native Modules',
+        'Bluetooth SDK', 'Camera2 API', 'Printer SDK', 'Smartwatch Integration',
+        'OAuth', 'JWT', 'RBAC',
+        'Jest', 'React Testing Library', 'JUnit', 'Espresso',
+        'Jenkins', 'Bitrise', 'Git', 'GitHub', 'Bitbucket', 'Jira', 'Trello', 'ClickUp', 'SVN',
+        'VS Code', 'Sublime Text', 'IntelliJ IDEA', 'Android Studio',
+        'Agile', 'Scrum'
       ]),
-      preferred_roles: JSON.stringify(profile.preferredRoles || [
+      preferred_roles: JSON.stringify(get('jobPreferences.preferredRoles', profile.preferredRoles) || [
         'React Native Developer',
         'React Native Lead Developer',
+        'React.js Developer',
+        'Mobile Application Developer',
         'Android Developer',
         'iOS Developer',
-        'Mobile Application Developer'
+        'Consultant Software Developer'
       ]),
-      employment_preferences: JSON.stringify(profile.employmentPreferences || ['Full-time', 'Freelance']),
-      exclude_employment_types: JSON.stringify(profile.excludeEmploymentTypes || ['Contract-to-Hire (C2H)']),
-      projects: JSON.stringify(profile.projects || [
-        { name: 'Tax India AI', tech: ['React.js', 'TypeScript'] },
-        { name: 'Genpedien', tech: ['React.js', 'Zustand'] },
-        { name: 'HPU App', tech: ['React Native', 'TypeScript'] }
+      employment_preferences: JSON.stringify(get('jobPreferences.employmentPreferences', profile.employmentPreferences) || ['Full-time', 'Freelance']),
+      exclude_employment_types: JSON.stringify(get('jobPreferences.excludeEmploymentTypes', profile.excludeEmploymentTypes) || ['Contract-to-Hire (C2H)']),
+      projects: JSON.stringify(get('projects', profile.projects) || [
+        { name: 'Tax India AI', tech: ['React.js', 'TypeScript', 'HTML', 'Tailwind CSS'] },
+        { name: 'Genpedien', tech: ['React.js', 'TypeScript', 'Zustand', 'Chakra UI'] },
+        { name: 'HPU Employee/Student', tech: ['React Native', 'TypeScript'] },
+        { name: 'Luvas Employee/Student', tech: ['React Native', 'TypeScript'] },
+        { name: 'MLSU Employee/Student', tech: ['React Native', 'TypeScript'] },
+        { name: 'RTU Employee/Student', tech: ['React Native', 'TypeScript'] },
+        { name: 'M-Profit', tech: ['React Native', 'TypeScript', 'Jest'] },
+        { name: 'Live Stage (Web/Mobile)', tech: ['React Native', 'JavaScript'] },
+        { name: 'TheraChat (Client, Counsellor)', tech: ['React Native', 'JavaScript', 'Jest'] },
+        { name: 'Cosmic Byte', tech: ['React Native', 'JavaScript'] },
+        { name: 'Filipina Luv', tech: ['React Native', 'TypeScript'] },
+        { name: 'Flap Chat', tech: ['Android', 'XML'] },
+        { name: 'Corekit', tech: ['React Native', 'JavaScript', 'Socket.io'] }
       ]),
-      email: profile.email || 'krishnaSharmabca@gmail.com',
-      phone: profile.phone || '+91-7464831696',
-      education: profile.education || 'Bachelor of Computer Applications (BCA) — D.B.R.A.U University, Agra — 2014',
-      work_experience: JSON.stringify(profile.workExperience || [
-        { company: 'Expedien e-Solution', role: 'Senior Developer', years: 6.12, projects: ['Tax India AI', 'Genpedien', 'HPU / Luvas / MLSU / RTU Academic Apps'] }
+      email: get('personalInfo.email', profile.email) || 'KrishnaSharmabca@gmail.com',
+      phone: get('personalInfo.phone', profile.phone) || '+91-7464831696',
+      education: JSON.stringify(get('education', profile.education) || [
+        { degree: 'Bachelor of Computer Applications (BCA)', institution: 'D.B.R.A.U University, Agra', year: 'December 2014', details: '' }
+      ]),
+      work_experience: JSON.stringify(get('workExperience', profile.workExperience) || [
+        { company: 'Expedien e-Solution', role: 'Consultant Software Developer', years: 7, projects: ['Tax India AI', 'Genpedien', 'HPU Employee/Student', 'Luvas Employee/Student', 'MLSU Employee/Student', 'RTU Employee/Student'] },
+        { company: 'Valuecoder Service LLP', role: 'Software Developer – L2', years: 2, projects: ['M-Profit', 'Live Stage (Web/Mobile)', 'TheraChat (Client, Counsellor)', 'Cosmic Byte'] },
+        { company: 'Uxdlab Software', role: 'Android & React-Native Developer', years: 2, projects: ['Filipina Luv', 'Flap Chat'] }
       ])
     };
 
     for (const [key, value] of Object.entries(defaults)) {
       await this.run(
-        `INSERT OR IGNORE INTO user_profile (key, value) VALUES (?, ?)`,
+        `INSERT OR REPLACE INTO user_profile (key, value, updated_date) VALUES (?, ?, datetime('now'))`,
         [key, value]
       );
     }
