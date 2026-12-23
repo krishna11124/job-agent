@@ -550,28 +550,29 @@
         <div class="form-row">
           <div class="form-group">
             <label>Experience (Years)</label>
-            <input type="number" name="experienceYears" id="profileExperienceYears" min="0" max="50">
+            <input type="number" name="experienceYears" id="profileExperienceYears" min="0" max="50" step="0.01" placeholder="6.12">
           </div>
           <div class="form-group">
-            <label>Expected Salary (LPA)</label>
-            <input type="number" name="expectedSalaryLpa" id="profileExpectedSalary" min="0" step="0.5">
+            <label>Current CTC (LPA)</label>
+            <input type="number" name="currentCtcLpa" id="profileCurrentCtc" min="0" step="0.01" placeholder="8.40">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
+            <label>Expected CTC (LPA)</label>
+            <input type="text" name="expectedSalaryLpa" id="profileExpectedSalary" placeholder="Negotiable">
+          </div>
+          <div class="form-group">
             <label>Notice Period (Days)</label>
             <input type="number" name="noticePeriodDays" id="profileNoticePeriod" min="0" max="365">
           </div>
-          <div class="form-group">
-            <label>Preferred Job Type</label>
-            <select name="preferredJobType" id="profileJobType">
-              <option value="full_time">Full Time</option>
-              <option value="contract">Contract</option>
-              <option value="freelance">Freelance</option>
-              <option value="remote">Remote</option>
-            </select>
-          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Preferred Roles (comma-separated)</label>
+          <input type="text" name="preferredRoles" id="profilePreferredRoles" placeholder="React Native Developer, Android Developer">
+          <div class="skills-tags" id="preferredRolesTags"></div>
         </div>
 
         <div class="form-group">
@@ -854,15 +855,19 @@
       document.getElementById("profilePhone").value = currentProfile.phone || '';
       document.getElementById("profileLocation").value = currentProfile.location || '';
       document.getElementById("profileExperienceYears").value = currentProfile.experienceYears || currentProfile.experience_years || '';
+      document.getElementById("profileCurrentCtc").value = currentProfile.currentCtcLpa || currentProfile.current_ctc_lpa || '';
       document.getElementById("profileExpectedSalary").value = currentProfile.expectedSalaryLpa || currentProfile.expected_salary_lpa || '';
       document.getElementById("profileNoticePeriod").value = currentProfile.noticePeriodDays || currentProfile.notice_period_days || '';
-      document.getElementById("profileJobType").value = currentProfile.preferredJobType || currentProfile.preferred_job_type || 'full_time';
-      document.getElementById("profileEducation").value = currentProfile.education || '';
 
       // Skills
       const skills = currentProfile.skills || [];
       document.getElementById("profileSkillsInput").value = skills.join(', ');
       renderSkillsTags(skills);
+
+      // Preferred roles
+      const preferredRoles = currentProfile.preferred_roles || currentProfile.preferredRoles || [];
+      document.getElementById("profilePreferredRoles").value = preferredRoles.join(', ');
+      renderPreferredRolesTags(preferredRoles);
 
       // Work experience
       const workExp = currentProfile.work_experience || currentProfile.workExperience || [];
@@ -893,6 +898,23 @@
       renderSkillsTags(skills);
     }
 
+    function renderPreferredRolesTags(roles) {
+      const container = document.getElementById("preferredRolesTags");
+      container.innerHTML = roles.map(role => `
+        <span class="skill-tag">
+          ${role}
+          <button type="button" onclick="removePreferredRole('${role.replace(/'/g, "\\'")}')">&times;</button>
+        </span>
+      `).join('');
+    }
+
+    function removePreferredRole(role) {
+      const input = document.getElementById("profilePreferredRoles");
+      const roles = input.value.split(',').map(r => r.trim()).filter(r => r && r !== role);
+      input.value = roles.join(', ');
+      renderPreferredRolesTags(roles);
+    }
+
     function renderProfilePreview() {
       const grid = document.getElementById("profileGrid");
       const fields = [
@@ -901,10 +923,12 @@
         { label: 'Phone', value: currentProfile.phone },
         { label: 'Location', value: currentProfile.location },
         { label: 'Experience', value: `${currentProfile.experienceYears || currentProfile.experience_years || 0} years` },
-        { label: 'Expected Salary', value: `${currentProfile.expectedSalaryLpa || currentProfile.expected_salary_lpa || 0} LPA` },
+        { label: 'Current CTC', value: `${currentProfile.currentCtcLpa || currentProfile.current_ctc_lpa || 0} LPA` },
+        { label: 'Expected CTC', value: `${currentProfile.expectedSalaryLpa || currentProfile.expected_salary_lpa || 'Negotiable'}` },
         { label: 'Notice Period', value: `${currentProfile.noticePeriodDays || currentProfile.notice_period_days || 0} days` },
-        { label: 'Job Type', value: currentProfile.preferredJobType || currentProfile.preferred_job_type || 'full_time' },
         { label: 'Skills', value: (currentProfile.skills || []).join(', ') || 'None' },
+        { label: 'Preferred Roles', value: (currentProfile.preferred_roles || currentProfile.preferredRoles || []).join(', ') || 'None' },
+        { label: 'Employment Types', value: (currentProfile.employment_preferences || []).join(', ') || 'None' },
       ];
       grid.innerHTML = fields.map(f => `
         <div class="profile-field">
@@ -932,15 +956,22 @@
         projects = JSON.parse(formData.get('projects') || '[]');
       } catch { projects = []; }
 
+      // Parse preferred roles
+      const preferredRolesStr = formData.get('preferredRoles') || '';
+      const preferredRoles = preferredRolesStr.split(',').map(r => r.trim()).filter(r => r);
+
       updates.name = formData.get('name');
       updates.email = formData.get('email');
       updates.phone = formData.get('phone');
       updates.location = formData.get('location');
-      updates.experienceYears = parseInt(formData.get('experienceYears')) || 0;
-      updates.expectedSalaryLpa = parseFloat(formData.get('expectedSalaryLpa')) || 0;
+      updates.experienceYears = parseFloat(formData.get('experienceYears')) || 0;
+      updates.currentCtcLpa = parseFloat(formData.get('currentCtcLpa')) || 0;
+      updates.expectedSalaryLpa = formData.get('expectedSalaryLpa');
       updates.noticePeriodDays = parseInt(formData.get('noticePeriodDays')) || 0;
-      updates.preferredJobType = formData.get('preferredJobType');
       updates.skills = skills;
+      updates.preferredRoles = preferredRoles;
+      updates.employmentPreferences = ['Full-time', 'Freelance']; // Default values
+      updates.excludeEmploymentTypes = ['Contract-to-Hire (C2H)']; // Default values
       updates.education = formData.get('education');
       updates.workExperience = workExp;
       updates.projects = projects;

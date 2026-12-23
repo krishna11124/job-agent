@@ -80,15 +80,27 @@ const jobSearch = {
 
 // User Profile (defaults, can be overridden in DB)
 const defaultProfile = {
-  name: 'Krishna Kant Sharma',
-  experienceYears: 7,
-  expectedSalaryLpa: 12,
+  name: 'Krishna Sharma',
+  experienceYears: 6.12,
+  relevantExperienceYears: 6.12,
+  currentCtcLpa: 8.40,
+  expectedSalaryLpa: 'Negotiable',
   noticePeriodDays: 15,
-  location: 'Noida',
+  location: 'Noida, India',
   skills: [
-    'React Native', 'Android', 'TypeScript', 'JavaScript',
-    'Redux', 'Jest', 'Bluetooth', 'Camera2'
+    'React Native', 'React.js', 'JavaScript', 'TypeScript',
+    'Java', 'Android', 'iOS', 'REST APIs',
+    'Redux', 'Zustand', 'Context API'
   ],
+  preferredRoles: [
+    'React Native Developer',
+    'React Native Lead Developer',
+    'Android Developer',
+    'iOS Developer',
+    'Mobile Application Developer'
+  ],
+  employmentPreferences: ['Full-time', 'Freelance'],
+  excludeEmploymentTypes: ['Contract-to-Hire (C2H)'],
   projects: [
     { name: 'Tax India AI', tech: ['React.js', 'TypeScript'] },
     { name: 'Genpedien', tech: ['React.js', 'Zustand'] },
@@ -101,7 +113,7 @@ const defaultProfile = {
     {
       company: 'Expedien e-Solution',
       role: 'Senior Developer',
-      years: 7,
+      years: 6.12,
       projects: ['Tax India AI', 'Genpedien', 'HPU / Luvas / MLSU / RTU Academic Apps']
     }
   ],

@@ -46,6 +46,9 @@ async function loadProfile() {
   if (typeof PROFILE.skills === 'string') PROFILE.skills = JSON.parse(PROFILE.skills);
   if (typeof PROFILE.projects === 'string') PROFILE.projects = JSON.parse(PROFILE.projects);
   if (typeof PROFILE.work_experience === 'string') PROFILE.work_experience = JSON.parse(PROFILE.work_experience);
+  if (typeof PROFILE.preferred_roles === 'string') PROFILE.preferred_roles = JSON.parse(PROFILE.preferred_roles);
+  if (typeof PROFILE.employment_preferences === 'string') PROFILE.employment_preferences = JSON.parse(PROFILE.employment_preferences);
+  if (typeof PROFILE.exclude_employment_types === 'string') PROFILE.exclude_employment_types = JSON.parse(PROFILE.exclude_employment_types);
 }
 
 // Templates (fallback when AI not available)

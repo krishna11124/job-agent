@@ -235,18 +235,31 @@ class Database {
 
   /**
    * Initialize default user profile data
+   * Uses INSERT OR IGNORE to only create defaults if no profile exists
    */
   async initializeUserProfile(profile) {
     const defaults = {
-      name: profile.name || 'Krishna Kant Sharma',
-      experience_years: profile.experienceYears || 7,
-      expected_salary_lpa: profile.expectedSalaryLpa || 12,
+      name: profile.name || 'Krishna Sharma',
+      experience_years: profile.experienceYears || 6.12,
+      relevant_experience_years: profile.relevantExperienceYears || 6.12,
+      current_ctc_lpa: profile.currentCtcLpa || 8.40,
+      expected_salary_lpa: profile.expectedSalaryLpa || 'Negotiable',
       notice_period_days: profile.noticePeriodDays || 15,
-      location: profile.location || 'Noida',
+      location: profile.location || 'Noida, India',
       skills: JSON.stringify(profile.skills || [
-        'React Native', 'Android', 'TypeScript', 'JavaScript',
-        'Redux', 'Jest', 'Bluetooth', 'Camera2'
+        'React Native', 'React.js', 'JavaScript', 'TypeScript',
+        'Java', 'Android', 'iOS', 'REST APIs',
+        'Redux', 'Zustand', 'Context API'
       ]),
+      preferred_roles: JSON.stringify(profile.preferredRoles || [
+        'React Native Developer',
+        'React Native Lead Developer',
+        'Android Developer',
+        'iOS Developer',
+        'Mobile Application Developer'
+      ]),
+      employment_preferences: JSON.stringify(profile.employmentPreferences || ['Full-time', 'Freelance']),
+      exclude_employment_types: JSON.stringify(profile.excludeEmploymentTypes || ['Contract-to-Hire (C2H)']),
       projects: JSON.stringify(profile.projects || [
         { name: 'Tax India AI', tech: ['React.js', 'TypeScript'] },
         { name: 'Genpedien', tech: ['React.js', 'Zustand'] },
@@ -256,7 +269,7 @@ class Database {
       phone: profile.phone || '+91-7464831696',
       education: profile.education || 'Bachelor of Computer Applications (BCA) — D.B.R.A.U University, Agra — 2014',
       work_experience: JSON.stringify(profile.workExperience || [
-        { company: 'Expedien e-Solution', role: 'Senior Developer', years: 7, projects: ['Tax India AI', 'Genpedien', 'HPU / Luvas / MLSU / RTU Academic Apps'] }
+        { company: 'Expedien e-Solution', role: 'Senior Developer', years: 6.12, projects: ['Tax India AI', 'Genpedien', 'HPU / Luvas / MLSU / RTU Academic Apps'] }
       ])
     };
 
@@ -267,7 +280,7 @@ class Database {
       );
     }
 
-    console.log('✅ User profile initialized');
+    console.log('✅ User profile initialized (only if empty)');
   }
 
   /**
