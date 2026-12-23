@@ -586,14 +586,26 @@
           <textarea name="education" id="profileEducation" rows="3" placeholder="B.Tech Computer Science, XYZ University..."></textarea>
         </div>
 
+        <!-- Work Experience Section -->
         <div class="form-group">
-          <label>Work Experience (JSON array)</label>
-          <textarea name="workExperience" id="profileWorkExperience" rows="5" placeholder='[{"company": "Company Name", "role": "Senior Developer", "duration": "2022-Present", "description": "..."}]'></textarea>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <label>Work Experience</label>
+            <button type="button" class="secondary" style="font-size: 13px; padding: 6px 12px;" onclick="addWorkExperience()">+ Add Experience</button>
+          </div>
+          <div id="workExperienceContainer"></div>
+          <!-- Hidden input to store JSON for form submission -->
+          <input type="hidden" name="workExperience" id="profileWorkExperienceJson">
         </div>
 
+        <!-- Projects Section -->
         <div class="form-group">
-          <label>Projects (JSON array)</label>
-          <textarea name="projects" id="profileProjects" rows="5" placeholder='[{"name": "Project Name", "description": "...", "tech": ["React Native", "TypeScript"]}]'></textarea>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <label>Projects</label>
+            <button type="button" class="secondary" style="font-size: 13px; padding: 6px 12px;" onclick="addProject()">+ Add Project</button>
+          </div>
+          <div id="projectsContainer"></div>
+          <!-- Hidden input to store JSON for form submission -->
+          <input type="hidden" name="projects" id="profileProjectsJson">
         </div>
 
         <button type="submit" class="secondary">Save Profile</button>
@@ -869,13 +881,13 @@
       document.getElementById("profilePreferredRoles").value = preferredRoles.join(', ');
       renderPreferredRolesTags(preferredRoles);
 
-      // Work experience
+      // Work experience - render dynamic form
       const workExp = currentProfile.work_experience || currentProfile.workExperience || [];
-      document.getElementById("profileWorkExperience").value = JSON.stringify(workExp, null, 2);
+      renderWorkExperience(workExp);
 
-      // Projects
+      // Projects - render dynamic form
       const projects = currentProfile.projects || [];
-      document.getElementById("profileProjects").value = JSON.stringify(projects, null, 2);
+      renderProjects(projects);
 
       // Preview
       renderProfilePreview();
@@ -938,23 +950,231 @@
       `).join('');
     }
 
+    // Work Experience dynamic form handling
+    let workExperienceCounter = 0;
+
+    function addWorkExperience(experience = null) {
+      const container = document.getElementById("workExperienceContainer");
+      const id = `workExp_${Date.now()}_${workExperienceCounter++}`;
+
+      const exp = experience || {
+        company: '',
+        role: '',
+        employmentDuration: '',
+        startDate: '',
+        endDate: '',
+        description: '',
+        technologies: ''
+      };
+
+      const div = document.createElement("div");
+      div.className = "work-experience-entry";
+      div.style.cssText = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 12px; position: relative;";
+      div.dataset.id = id;
+      div.innerHTML = `
+        <button type="button" onclick="removeWorkExperience('${id}')" style="position: absolute; top: 10px; right: 10px; background: #fef2f2; color: #dc2626; border: none; border-radius: 4px; width: 28px; height: 28px; cursor: pointer; font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center;">&times;</button>
+        <div class="form-row" style="margin-top: 8px;">
+          <div class="form-group">
+            <label>Company Name</label>
+            <input type="text" name="company" value="${escapeHtml(exp.company)}" placeholder="e.g., Expedien e-Solution" required>
+          </div>
+          <div class="form-group">
+            <label>Job Title / Role</label>
+            <input type="text" name="role" value="${escapeHtml(exp.role)}" placeholder="e.g., Senior Developer" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Employment Duration</label>
+            <input type="text" name="employmentDuration" value="${escapeHtml(exp.employmentDuration)}" placeholder="e.g., 2022 - Present">
+          </div>
+          <div class="form-group">
+            <label>Start Date</label>
+            <input type="month" name="startDate" value="${exp.startDate || ''}">
+          </div>
+          <div class="form-group">
+            <label>End Date</label>
+            <input type="month" name="endDate" value="${exp.endDate || ''}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Job Description</label>
+          <textarea name="description" rows="3" placeholder="Key responsibilities, achievements, tech stack...">${escapeHtml(exp.description)}</textarea>
+        </div>
+        <div class="form-group">
+          <label>Technologies Used</label>
+          <input type="text" name="technologies" value="${escapeHtml(exp.technologies)}" placeholder="React Native, TypeScript, Redux, Android, iOS...">
+        </div>
+      `;
+      container.appendChild(div);
+    }
+
+    function removeWorkExperience(id) {
+      const element = document.querySelector(`[data-id="${id}"]`);
+      if (element) element.remove();
+    }
+
+    function collectWorkExperience() {
+      const entries = document.querySelectorAll('#workExperienceContainer .work-experience-entry');
+      const experiences = [];
+      entries.forEach(entry => {
+        const company = entry.querySelector('[name="company"]').value.trim();
+        const role = entry.querySelector('[name="role"]').value.trim();
+        const employmentDuration = entry.querySelector('[name="employmentDuration"]').value.trim();
+        const startDate = entry.querySelector('[name="startDate"]').value;
+        const endDate = entry.querySelector('[name="endDate"]').value;
+        const description = entry.querySelector('[name="description"]').value.trim();
+        const technologies = entry.querySelector('[name="technologies"]').value.trim();
+
+        if (company || role) {
+          experiences.push({
+            company,
+            role,
+            employmentDuration,
+            startDate,
+            endDate,
+            description,
+            technologies
+          });
+        }
+      });
+      return experiences;
+    }
+
+    function renderWorkExperience(experiences) {
+      const container = document.getElementById("workExperienceContainer");
+      container.innerHTML = '';
+      workExperienceCounter = 0;
+
+      if (experiences && experiences.length > 0) {
+        experiences.forEach(exp => addWorkExperience(exp));
+      } else {
+        // Add one empty entry by default
+        addWorkExperience();
+      }
+
+      // Update hidden JSON input
+      document.getElementById("profileWorkExperienceJson").value = JSON.stringify(collectWorkExperience());
+    }
+
+    // Projects dynamic form handling
+    let projectsCounter = 0;
+
+    function addProject(project = null) {
+      const container = document.getElementById("projectsContainer");
+      const id = `project_${Date.now()}_${projectsCounter++}`;
+
+      const proj = project || {
+        name: '',
+        description: '',
+        technologies: '',
+        url: '',
+        role: ''
+      };
+
+      const div = document.createElement("div");
+      div.className = "project-entry";
+      div.style.cssText = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 12px; position: relative;";
+      div.dataset.id = id;
+      div.innerHTML = `
+        <button type="button" onclick="removeProject('${id}')" style="position: absolute; top: 10px; right: 10px; background: #fef2f2; color: #dc2626; border: none; border-radius: 4px; width: 28px; height: 28px; cursor: pointer; font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center;">&times;</button>
+        <div class="form-row" style="margin-top: 8px;">
+          <div class="form-group">
+            <label>Project Name</label>
+            <input type="text" name="name" value="${escapeHtml(proj.name)}" placeholder="e.g., Tax India AI" required>
+          </div>
+          <div class="form-group">
+            <label>Your Role</label>
+            <input type="text" name="role" value="${escapeHtml(proj.role)}" placeholder="e.g., Lead Developer, Architect">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Project Description</label>
+          <textarea name="description" rows="3" placeholder="What the project does, your contributions, scale, outcomes...">${escapeHtml(proj.description)}</textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Technologies Used</label>
+            <input type="text" name="technologies" value="${escapeHtml(proj.technologies)}" placeholder="React Native, TypeScript, Redux, Node.js...">
+          </div>
+          <div class="form-group">
+            <label>Project URL (optional)</label>
+            <input type="url" name="url" value="${escapeHtml(proj.url)}" placeholder="https://github.com/... or live demo URL">
+          </div>
+        </div>
+      `;
+      container.appendChild(div);
+    }
+
+    function removeProject(id) {
+      const element = document.querySelector(`[data-id="${id}"]`);
+      if (element) element.remove();
+    }
+
+    function collectProjects() {
+      const entries = document.querySelectorAll('#projectsContainer .project-entry');
+      const projects = [];
+      entries.forEach(entry => {
+        const name = entry.querySelector('[name="name"]').value.trim();
+        const description = entry.querySelector('[name="description"]').value.trim();
+        const technologies = entry.querySelector('[name="technologies"]').value.trim();
+        const url = entry.querySelector('[name="url"]').value.trim();
+        const role = entry.querySelector('[name="role"]').value.trim();
+
+        if (name) {
+          projects.push({
+            name,
+            description,
+            technologies,
+            url,
+            role
+          });
+        }
+      });
+      return projects;
+    }
+
+    function renderProjects(projects) {
+      const container = document.getElementById("projectsContainer");
+      container.innerHTML = '';
+      projectsCounter = 0;
+
+      if (projects && projects.length > 0) {
+        projects.forEach(proj => addProject(proj));
+      } else {
+        // Add one empty entry by default
+        addProject();
+      }
+
+      // Update hidden JSON input
+      document.getElementById("profileProjectsJson").value = JSON.stringify(collectProjects());
+    }
+
+    // Helper to escape HTML
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
     document.getElementById("profileForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+
+      // Collect work experience and projects from dynamic forms before creating FormData
+      const workExperience = collectWorkExperience();
+      const projects = collectProjects();
+
+      // Update hidden inputs
+      document.getElementById("profileWorkExperienceJson").value = JSON.stringify(workExperience);
+      document.getElementById("profileProjectsJson").value = JSON.stringify(projects);
+
       const formData = new FormData(e.target);
       const updates = {};
 
       // Parse skills
       const skillsStr = formData.get('skills');
       const skills = skillsStr.split(',').map(s => s.trim()).filter(s => s);
-
-      // Parse JSON fields
-      let workExp = [], projects = [];
-      try {
-        workExp = JSON.parse(formData.get('workExperience') || '[]');
-      } catch { workExp = []; }
-      try {
-        projects = JSON.parse(formData.get('projects') || '[]');
-      } catch { projects = []; }
 
       // Parse preferred roles
       const preferredRolesStr = formData.get('preferredRoles') || '';
@@ -973,7 +1193,7 @@
       updates.employmentPreferences = ['Full-time', 'Freelance']; // Default values
       updates.excludeEmploymentTypes = ['Contract-to-Hire (C2H)']; // Default values
       updates.education = formData.get('education');
-      updates.workExperience = workExp;
+      updates.workExperience = workExperience;
       updates.projects = projects;
 
       try {
