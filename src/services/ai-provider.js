@@ -390,7 +390,17 @@ ${profile.email}`;
 
   _fallbackMatchScore(profile, job) {
     const userSkills = (profile.skills || []).map(s => s.toLowerCase());
-    const jobSkills = (job.skills_required || []).map(s => s.toLowerCase());
+
+    // Handle job.skills_required being either an array or JSON string
+    let jobSkills = job.skills_required;
+    if (typeof jobSkills === 'string') {
+      try {
+        jobSkills = JSON.parse(jobSkills);
+      } catch (e) {
+        jobSkills = [];
+      }
+    }
+    jobSkills = (jobSkills || []).map(s => s.toLowerCase());
 
     if (jobSkills.length === 0) return { score: 50, breakdown: {}, reasoning: 'No required skills specified' };
 
@@ -406,15 +416,36 @@ ${profile.email}`;
       locationScore = 15;
     }
 
-    const expectedSalary = profile.expected_salary_lpa || profile.expectedSalaryLpa || 0;
+    // Parse expected salary range (format: '12-15' LPA)
+    const expectedSalaryStr = profile.expected_salary_lpa || profile.expectedSalaryLpa || '0-0';
+    let salaryMatch = expectedSalaryStr.toString().match(/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/);
+
+    // Handle "Negotiable" expected salary - set match to reasonable defaults
+    if (!salaryMatch) {
+      // Expected salary is not a range (e.g., "Negotiable", empty, or other text)
+      salaryMatch = null;
+    }
     let salaryScore = 10;
     if (job.salary_min && job.salary_max) {
       const jobMinLpa = job.salary_min / 100000;
       const jobMaxLpa = job.salary_max / 100000;
-      if (expectedSalary >= jobMinLpa && expectedSalary <= jobMaxLpa) {
-        salaryScore = 15;
-      } else if (expectedSalary < jobMinLpa * 0.8 || expectedSalary > jobMaxLpa * 1.2) {
+      const expectedMinLpa = salaryMatch ? parseFloat(salaryMatch[1]) : 0;
+      const expectedMaxLpa = salaryMatch ? parseFloat(salaryMatch[2]) : 0;
+
+      // Check if expected salary range overlaps with job salary range
+      // Salary aligns if there's at least 20% overlap
+      if (expectedMinLpa <= jobMaxLpa && expectedMaxLpa >= jobMinLpa) {
+        // Good overlap - give higher score based on how well it matches
+        const overlapRatio = Math.min(expectedMaxLpa, jobMaxLpa) - Math.max(expectedMinLpa, jobMinLpa);
+        const rangeRatio = jobMaxLpa - jobMinLpa;
+        salaryScore = Math.round(10 + (5 * overlapRatio / rangeRatio)); // 10-15
+      } else if (expectedMinLpa > jobMaxLpa * 1.5 || expectedMaxLpa < jobMinLpa * 0.8) {
+        // Large mismatch - lower score
         salaryScore = 5;
+      } else if (salaryMatch === null) {
+        // Expected salary is "Negotiable" or non-numeric - moderate score
+        // This means the candidate is flexible, so give a mid-range score
+        salaryScore = 8;
       }
     }
 
@@ -475,7 +506,12 @@ ${profile.email}`;
     } catch (e) {
       // Ignore parse errors
     }
-    return this._fallbackMatchScore({}, {});
+    // Return a safe default when parsing fails
+    return {
+      score: 50,
+      breakdown: { skills: 20, experience: 10, location: 5, salary: 10, noticePeriod: 5 },
+      reasoning: 'Could not parse AI response, using default score'
+    };
   }
 
   /**

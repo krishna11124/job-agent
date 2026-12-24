@@ -60,7 +60,7 @@ const testProfile = {
   ],
   education: 'Bachelor of Computer Applications (BCA) — D.B.R.A.U University, Agra — 2014',
   noticePeriodDays: 15,
-  expectedSalaryLpa: '15-12',
+  expectedSalaryLpa: '12-15',
 };
 
 const testJob = {

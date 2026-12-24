@@ -914,7 +914,8 @@
           throw new Error("Unable to load discovered jobs");
         }
 
-        const jobs = await response.json();
+        const data = await response.json();
+        const jobs = data.jobs || data;
 
         jobsContainer.innerHTML = "";
 
@@ -932,7 +933,7 @@
           const card = document.createElement("div");
           card.className = "job-card";
 
-          const matchScore = job.match_score || 0;
+          const matchScore = job.match_score !== undefined ? job.match_score : 0;
           const matchClass = matchScore >= 70 ? 'high' : matchScore >= 40 ? 'medium' : 'low';
 
           const heading = document.createElement("h3");
@@ -1045,7 +1046,7 @@
             const sendBtn = document.createElement("button");
             sendBtn.textContent = "Send via Gmail";
             sendBtn.className = "";
-            sendBtn.onclick = () => sendGmailDraftById(draft.id);
+            sendBtn.onclick = () => sendGmailDraftById(draft.id, draft.applicationId);
             actions.appendChild(sendBtn);
           }
 
@@ -1151,7 +1152,7 @@
       }
     }
 
-    async function sendGmailDraftById(draftId) {
+    async function sendGmailDraftById(draftId, applicationId) {
       if (!confirm("Send this email draft from your Gmail?")) return;
 
       try {
@@ -1159,7 +1160,7 @@
         const response = await fetch("/api/gmail/send-draft", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ draftId })
+          body: JSON.stringify({ applicationId })
         });
 
         if (response.ok) {

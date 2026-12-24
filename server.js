@@ -163,6 +163,124 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Stats endpoint for dashboard
+app.get('/api/stats', async (req, res) => {
+  try {
+    const stats = {};
+
+    // Total jobs discovered
+    const jobsResult = await database.get('SELECT COUNT(*) as count FROM jobs');
+    stats.totalJobsDiscovered = jobsResult.count;
+
+    // Saved applications (jobs with applications)
+    const applicationsResult = await database.get('SELECT COUNT(*) as count FROM applications');
+    stats.savedApplications = applicationsResult.count;
+
+    // Pending approval applications
+    const pendingResult = await database.get(`
+      SELECT COUNT(*) as count FROM applications
+      WHERE status IN ('draft', 'pending_approval')
+    `);
+    stats.pendingApproval = pendingResult.count;
+
+    // Approved applications
+    const approvedResult = await database.get(`
+      SELECT COUNT(*) as count FROM applications
+      WHERE status = 'approved'
+    `);
+    stats.approved = approvedResult.count;
+
+    // Strong matches (match_score >= 70)
+    const strongMatchesResult = await database.get(`
+      SELECT COUNT(*) as count FROM jobs
+      WHERE match_score >= 70
+    `);
+    stats.strongMatches = strongMatchesResult.count;
+
+    // Shortlisted jobs (match_score >= 50)
+    const shortlistedResult = await database.get(`
+      SELECT COUNT(*) as count FROM jobs
+      WHERE match_score >= 50
+    `);
+    stats.shortlisted = shortlistedResult.count;
+
+    // Recently discovered jobs (last 7 days)
+    const recentJobsResult = await database.get(`
+      SELECT COUNT(*) as count FROM jobs
+      WHERE discovered_date >= datetime('now', '-7 days')
+    `);
+    stats.recentJobs = recentJobsResult.count;
+
+    // Recent activity (recent searches + job discoveries)
+    const recentSearches = await database.all(`
+      SELECT * FROM search_history
+      ORDER BY executed_date DESC
+      LIMIT 5
+    `);
+    stats.recentSearchHistory = recentSearches;
+
+    // RSS feeds count
+    const feedsResult = await database.get('SELECT COUNT(*) as count FROM rss_feeds WHERE enabled = 1');
+    stats.activeRssFeeds = feedsResult.count;
+
+    // ATS companies count
+    const atsResult = await database.get('SELECT COUNT(*) as count FROM ats_companies WHERE enabled = 1');
+    stats.activeAtss = atsResult.count;
+
+    res.json({
+      success: true,
+      stats,
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    console.error('Stats error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Endpoint to recalculate match scores for all jobs (especially those with match_score = 0)
+app.post('/api/jobs/rescore', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 100;
+
+    // Get jobs that need rescoring (match_score = 0 or null)
+    const jobs = await database.all(`
+      SELECT * FROM jobs
+      WHERE match_score = 0 OR match_score IS NULL
+      ORDER BY discovered_date DESC
+      LIMIT ?
+    `, [limit]);
+
+    if (jobs.length === 0) {
+      return res.json({ success: true, message: 'All jobs already have match scores', counted: 0, scored: 0 });
+    }
+
+    // Load profile
+    await loadProfile();
+
+    let scored = 0;
+    for (const job of jobs) {
+      try {
+        const matchScore = await calculateMatchScore(job);
+        await database.run('UPDATE jobs SET match_score = ? WHERE id = ?', [matchScore, job.id]);
+        scored++;
+      } catch (err) {
+        console.error(`Failed to score job ${job.id}:`, err.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `Recalculated match scores for ${scored} jobs`,
+      counted: jobs.length,
+      scored: scored
+    });
+  } catch (err) {
+    console.error('Rescore error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Get all jobs with applications
 app.get('/api/jobs', async (req, res) => {
   try {
@@ -196,6 +314,57 @@ app.get('/api/jobs', async (req, res) => {
     res.json(formattedJobs);
   } catch (err) {
     console.error('Error fetching jobs:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get discovered jobs (jobs without applications)
+app.get('/api/jobs/discovered', async (req, res) => {
+  try {
+    // If calculateScores=true, calculate match scores for jobs without them
+    const calculateScores = req.query.calculateScores === 'true';
+
+    const jobs = await database.all(`
+      SELECT j.*
+      FROM jobs j
+      LEFT JOIN applications a ON j.id = a.job_id
+      WHERE a.job_id IS NULL
+      ORDER BY j.discovered_date DESC
+    `);
+
+    let scoredCount = 0;
+
+    // Parse JSON fields and optionally calculate match scores
+    const formattedJobs = await Promise.all(jobs.map(async job => {
+      let matchScore = job.match_score || 0;
+
+      // Calculate score if requested and missing
+      if (calculateScores && matchScore === 0) {
+        try {
+          await loadProfile();
+          matchScore = await calculateMatchScore(job);
+          await database.run('UPDATE jobs SET match_score = ? WHERE id = ?', [matchScore, job.id]);
+          scoredCount++;
+        } catch (err) {
+          console.error(`Failed to calculate score for job ${job.id}:`, err.message);
+        }
+      }
+
+      return {
+        ...job,
+        skills_required: job.skills_required ? JSON.parse(job.skills_required) : [],
+        title: job.title || job.company,
+        company: job.company,
+        match_score: matchScore,
+      };
+    }));
+
+    res.json({
+      jobs: formattedJobs,
+      calculated: scoredCount
+    });
+  } catch (err) {
+    console.error('Error fetching discovered jobs:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -277,6 +446,61 @@ app.put('/api/profile', async (req, res) => {
     await loadProfile();
     res.json({ success: true, profile: PROFILE });
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// API endpoint to create application from a discovered job
+app.post('/api/applications', async (req, res) => {
+  try {
+    const { jobId } = req.body;
+
+    if (!jobId) {
+      return res.status(400).json({ error: 'Job ID is required' });
+    }
+
+    // Check if job exists
+    const job = await database.get('SELECT * FROM jobs WHERE id = ?', [jobId]);
+    if (!job) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+
+    // Check if application already exists
+    const existing = await database.get(
+      'SELECT * FROM applications WHERE job_id = ?',
+      [jobId]
+    );
+
+    if (existing) {
+      return res.status(409).json({ error: 'Application already exists for this job' });
+    }
+
+    // Calculate match score
+    await loadProfile();
+    const matchScore = await calculateMatchScore(job);
+
+    // Update job with match score
+    await database.run('UPDATE jobs SET match_score = ? WHERE id = ?', [matchScore, jobId]);
+
+    // Generate application documents
+    const { resume, coverLetter, emailDraft } = await generateApplicationDocuments(job);
+
+    // Insert application
+    const appId = `app_${jobId}_${Date.now()}`;
+    await database.run(
+      `INSERT INTO applications (id, job_id, resume, cover_letter, email_draft, status, created_date)
+       VALUES (?, ?, ?, ?, ?, 'draft', datetime('now'))`,
+      [appId, jobId, resume, coverLetter, emailDraft]
+    );
+
+    res.json({
+      success: true,
+      applicationId: appId,
+      matchScore,
+      message: 'Application created successfully'
+    });
+  } catch (err) {
+    console.error('Create application error:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -524,6 +748,35 @@ app.post('/api/gmail/send-draft', async (req, res) => {
     );
 
     res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Gmail Drafts endpoint - load all email drafts
+app.get('/api/gmail/drafts', async (req, res) => {
+  try {
+    // Fetch applications that have email drafts
+    const applications = await database.all(`
+      SELECT a.*, j.title, j.company, j.id as job_id
+      FROM applications a
+      JOIN jobs j ON a.job_id = j.id
+      WHERE a.email_draft IS NOT NULL AND a.email_draft != ''
+      ORDER BY a.created_date DESC
+    `);
+
+    // Format as email drafts
+    const drafts = applications.map(app => ({
+      id: app.id,
+      applicationId: app.id,
+      subject: `Application: ${app.job.title} at ${app.job.company}`,
+      to: `careers@${app.job.company.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+      body: app.email_draft || '',
+      status: app.status || 'draft',
+      created_at: app.created_date
+    }));
+
+    res.json(drafts);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
